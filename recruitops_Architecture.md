@@ -84,8 +84,8 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 0. Foundation | **DONE** (Docker up, `/health` works, Alembic connects, Ruff configured). Checkpoint questions pending/optional review. |
 | 1. Auth, RBAC, Jobs CRUD, multi-tenancy | **DONE** (register/login/refresh/logout/me, jobs CRUD, RBAC + cross-org isolation tests). |
 | 2. LLM layer + Job Analysis graph (checkpointer + first interrupt) | **DONE** (analyze → interrupt → confirm, Postgres checkpointer, versioned `job_requirements`, workflow tests). Skills taxonomy deferred to Phase 3. |
-| 3. Resume pipeline | NEXT |
-| 4. Candidate Evaluation subgraph + scoring engine | not started |
+| 3. Resume pipeline | **DONE** (upload + local storage, regex parse, skill aliases, PII redaction, semantic LLM on redacted text, ARQ 202, injection tests). |
+| 4. Candidate Evaluation subgraph + scoring engine | NEXT |
 | 5. Main application graph (routing, HITL, streaming) | not started |
 | 6. Rankings, comparison, recruiter frontend | not started |
 | 7. Interview subgraph + candidate portal | not started |
@@ -555,7 +555,7 @@ Each phase: **Purpose → What we implement → LangGraph concepts → Deliverab
 - **Implement:** storage interface + local implementation; upload validation (magic bytes, size, hash dedupe); text extraction (pypdf/pdfplumber, fallback); regex/NER for deterministic fields; LLM only for semantic fields; PII redaction function; `candidate_profiles`, `candidate_skills`; skill normalization via aliases; ARQ worker for async processing.
 - **LangGraph concepts:** none required (optional small ingest graph later); retry used in the ingest step.
 - **Deliverables:** `/resumes` upload → parsed profile; redacted view for LLM use; tests on a small set of sample resumes.
-- **Done when:** a PDF yields structured profile with skills normalized and PII redacted copy produced.
+- **Done when:** a PDF yields structured profile with skills normalized and PII redacted copy produced. **Met.**
 
 ## Phase 4: Candidate Evaluation subgraph + scoring engine
 - **Purpose:** the heart of the project: parallel multi-agent analysis with deterministic scoring.
