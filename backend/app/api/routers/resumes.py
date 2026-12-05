@@ -10,6 +10,7 @@ from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.schemas.resumes import ResumeOut
 from app.services import resumes as resume_service
+from app.worker.jobs import enqueue_parse
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
@@ -38,7 +39,12 @@ async def upload_resume(
 ):
     data = await _read_limited(file)
     resume, created = resume_service.upload(db, user, data)
-    response.status_code = 201 if created else 200
+    if created:
+        await enqueue_parse(resume.id)
+        db.refresh(resume)
+        response.status_code = 202
+    else:
+        response.status_code = 200
     return resume_service.to_out(db, resume)
 
 

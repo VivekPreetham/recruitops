@@ -52,6 +52,19 @@ def _clean_tables():
 
 
 @pytest.fixture(autouse=True)
+def _inline_resume_jobs(monkeypatch):
+    """Tests do not run an ARQ worker; parse in-process after enqueue."""
+
+    async def _run(resume_id):
+        from app.worker.jobs import run_parse_job
+
+        run_parse_job(resume_id)
+
+    monkeypatch.setattr("app.worker.jobs.enqueue_parse", _run)
+    monkeypatch.setattr("app.api.routers.resumes.enqueue_parse", _run)
+
+
+@pytest.fixture(autouse=True)
 def _fake_resume_llm(monkeypatch):
     """Resume parse must not call the real provider in tests."""
     from app.schemas.resume_semantics import SemanticResume

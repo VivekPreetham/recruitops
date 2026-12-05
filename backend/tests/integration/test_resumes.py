@@ -32,7 +32,7 @@ def _upload(client, headers, data=PDF, name="cv.pdf"):
 def test_candidate_uploads_pdf(client):
     headers = _candidate(client)
     r = _upload(client, headers)
-    assert r.status_code == 201, r.text
+    assert r.status_code == 202, r.text
     body = r.json()
     assert body["status"] == "parsed"
     assert body["mime"] == "application/pdf"

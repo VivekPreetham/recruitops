@@ -63,11 +63,9 @@ def upload(
         sha256=digest,
         mime=PDF_MIME,
         size=len(data),
-        status=ResumeStatus.uploaded,
+        status=ResumeStatus.processing,
     )
     db.add(resume)
-    db.flush()
-    _parse_into_profile(db, resume, data)
     db.commit()
     return resume, True
 
