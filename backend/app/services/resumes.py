@@ -9,6 +9,7 @@ from app.db.models import Candidate, CandidateProfile, Resume, ResumeStatus, Use
 from app.db.repositories import candidates as candidate_repo
 from app.db.repositories import profiles as profile_repo
 from app.db.repositories import resumes as resume_repo
+from app.agents.resume_semantics import try_extract_semantics
 from app.infra.pdf import extract_text
 from app.infra.storage import Storage, get_storage
 from app.schemas.resumes import ProfileOut, ResumeOut
@@ -95,7 +96,15 @@ def _parse_into_profile(db: Session, resume: Resume, data: bytes) -> None:
         db.add(profile)
         db.flush()
         names = skill_service.attach_to_profile(db, profile.id, resume.organization_id, text)
-        profile.parsed = {**fields, "skills": names}
+        semantic = try_extract_semantics(redacted)
+        profile.parsed = {
+            **fields,
+            "skills": names,
+            "summary": semantic.summary,
+            "projects": [p.model_dump() for p in semantic.projects],
+            "achievements": semantic.achievements,
+            "education": semantic.education,
+        }
         resume.status = ResumeStatus.parsed
         resume.error = None
     except Exception as exc:

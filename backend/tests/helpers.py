@@ -7,6 +7,26 @@ PASSWORD = "password123"
 API = "/api/v1"
 
 
+class FakeLLM:
+    """Scripted stand-in for a chat model. Last result repeats."""
+
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = 0
+        self.messages = None
+
+    def with_structured_output(self, schema, **kwargs):
+        return self
+
+    def invoke(self, messages):
+        self.calls += 1
+        self.messages = messages
+        item = self.results.pop(0) if len(self.results) > 1 else self.results[0]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
 def register_recruiter(client, email: str, org_name: str):
     r = client.post(
         f"{API}/auth/register/recruiter",

@@ -1,5 +1,7 @@
+from app.schemas.resume_semantics import ResumeProject, SemanticResume
 from tests.helpers import (
     API,
+    FakeLLM,
     auth_headers,
     org_slug,
     pdf_with_text,
@@ -112,3 +114,25 @@ def test_other_candidate_same_org_cannot_get(client):
     register_candidate(client, "c2@acme.com", org_slug("Acme"))
     other = auth_headers(client, "c2@acme.com")
     assert client.get(f"{API}/resumes/{created['id']}", headers=other).status_code == 404
+
+
+def test_llm_fills_projects_from_redacted_text(client, monkeypatch):
+    scripted = SemanticResume(
+        summary="Python engineer at Acme",
+        projects=[ResumeProject(name="Platform", summary="Built internal tools")],
+        achievements=["Shipped search"],
+        education=["BSc Computer Science"],
+    )
+    llm = FakeLLM([scripted])
+    monkeypatch.setattr("app.agents.resume_semantics.get_llm", lambda: llm)
+
+    headers = _candidate(client)
+    parsed = _upload(client, headers).json()["profile"]["parsed"]
+
+    assert parsed["summary"] == "Python engineer at Acme"
+    assert parsed["projects"][0]["name"] == "Platform"
+    assert parsed["achievements"] == ["Shipped search"]
+    assert llm.calls == 1
+    sent = str(llm.messages)
+    assert "jane.doe@example.com" not in sent.lower()
+    assert "555-0100" not in sent

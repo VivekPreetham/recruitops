@@ -51,6 +51,17 @@ def _clean_tables():
         )
 
 
+@pytest.fixture(autouse=True)
+def _fake_resume_llm(monkeypatch):
+    """Resume parse must not call the real provider in tests."""
+    from app.schemas.resume_semantics import SemanticResume
+    from tests.helpers import FakeLLM
+
+    llm = FakeLLM([SemanticResume()])
+    monkeypatch.setattr("app.agents.resume_semantics.get_llm", lambda: llm)
+    return llm
+
+
 @pytest.fixture
 def client():
     return TestClient(app)
