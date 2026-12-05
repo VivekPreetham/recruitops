@@ -30,6 +30,14 @@ def _schema():
 
 
 @pytest.fixture(autouse=True)
+def _tmp_storage(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _clean_tables():
     yield
     with engine.begin() as conn:

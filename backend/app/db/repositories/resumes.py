@@ -1,0 +1,18 @@
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import Resume
+
+
+def get_by_id(db: Session, org_id: uuid.UUID, resume_id: uuid.UUID) -> Resume | None:
+    return db.scalar(
+        select(Resume).where(Resume.id == resume_id, Resume.organization_id == org_id)
+    )
+
+
+def get_by_hash(db: Session, candidate_id: uuid.UUID, sha256: str) -> Resume | None:
+    return db.scalar(
+        select(Resume).where(Resume.candidate_id == candidate_id, Resume.sha256 == sha256)
+    )

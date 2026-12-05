@@ -25,3 +25,8 @@ class UnauthorizedError(AppError):
 class ForbiddenError(AppError):
     status_code = 403
     code = "forbidden"
+
+
+class InvalidUploadError(AppError):
+    status_code = 400
+    code = "invalid_upload"

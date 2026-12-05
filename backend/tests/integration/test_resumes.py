@@ -1,0 +1,97 @@
+from tests.helpers import (
+    API,
+    auth_headers,
+    org_slug,
+    register_candidate,
+    register_recruiter,
+)
+
+PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n%%EOF\n"
+
+
+def _candidate(client, email="c@acme.com"):
+    register_recruiter(client, "r@acme.com", "Acme")
+    register_candidate(client, email, org_slug("Acme"))
+    return auth_headers(client, email)
+
+
+def _upload(client, headers, data=PDF, name="cv.pdf"):
+    return client.post(
+        f"{API}/resumes",
+        headers=headers,
+        files={"file": (name, data, "application/pdf")},
+    )
+
+
+def test_candidate_uploads_pdf(client):
+    headers = _candidate(client)
+    r = _upload(client, headers)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["status"] == "uploaded"
+    assert body["mime"] == "application/pdf"
+    assert body["size"] == len(PDF)
+    assert len(body["sha256"]) == 64
+
+
+def test_duplicate_hash_returns_existing(client):
+    headers = _candidate(client)
+    first = _upload(client, headers).json()
+    second = _upload(client, headers)
+    assert second.status_code == 200
+    assert second.json()["id"] == first["id"]
+
+
+def test_reject_non_pdf(client):
+    headers = _candidate(client)
+    r = _upload(client, headers, data=b"not a pdf", name="cv.pdf")
+    assert r.status_code == 400
+
+
+def test_reject_empty_file(client):
+    headers = _candidate(client)
+    r = _upload(client, headers, data=b"", name="cv.pdf")
+    assert r.status_code == 400
+
+
+def test_recruiter_cannot_upload(client):
+    register_recruiter(client, "r@acme.com", "Acme")
+    r = _upload(client, auth_headers(client, "r@acme.com"))
+    assert r.status_code == 403
+
+
+def test_candidate_can_get_and_download_own(client):
+    headers = _candidate(client)
+    created = _upload(client, headers).json()
+    got = client.get(f"{API}/resumes/{created['id']}", headers=headers)
+    assert got.status_code == 200
+    assert got.json()["id"] == created["id"]
+
+    dl = client.get(f"{API}/resumes/{created['id']}/download", headers=headers)
+    assert dl.status_code == 200
+    assert dl.content == PDF
+    assert dl.headers["content-type"].startswith("application/pdf")
+
+
+def test_recruiter_same_org_can_get(client):
+    ch = _candidate(client)
+    created = _upload(client, ch).json()
+    rh = auth_headers(client, "r@acme.com")
+    assert client.get(f"{API}/resumes/{created['id']}", headers=rh).status_code == 200
+
+
+def test_other_org_cannot_get(client):
+    ch = _candidate(client)
+    created = _upload(client, ch).json()
+    register_recruiter(client, "b@globex.com", "Globex")
+    other = auth_headers(client, "b@globex.com")
+    assert client.get(f"{API}/resumes/{created['id']}", headers=other).status_code == 404
+    assert client.get(f"{API}/resumes/{created['id']}/download", headers=other).status_code == 404
+
+
+def test_other_candidate_same_org_cannot_get(client):
+    ch = _candidate(client, "c1@acme.com")
+    created = _upload(client, ch).json()
+    register_candidate(client, "c2@acme.com", org_slug("Acme"))
+    other = auth_headers(client, "c2@acme.com")
+    assert client.get(f"{API}/resumes/{created['id']}", headers=other).status_code == 404

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     jwt_refresh_ttl_days: int = 7
     cookie_secure: bool = False   # set True in production (HTTPS)
 
+    storage_dir: Path = Path(__file__).resolve().parents[3] / "var" / "storage"
+    upload_max_bytes: int = 5 * 1024 * 1024
+
     llm_provider: str = "groq"
     llm_model: str
     llm_temperature: float = 0.0
