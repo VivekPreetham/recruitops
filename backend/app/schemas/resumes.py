@@ -1,9 +1,19 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
 from app.db.models import ResumeStatus
+
+
+class ProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    parsed: dict
+    total_years: Decimal | None
+    parser_version: str
 
 
 class ResumeOut(BaseModel):
@@ -18,3 +28,4 @@ class ResumeOut(BaseModel):
     status: ResumeStatus
     error: str | None
     created_at: datetime
+    profile: ProfileOut | None = None

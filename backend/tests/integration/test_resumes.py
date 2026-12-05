@@ -2,11 +2,14 @@ from tests.helpers import (
     API,
     auth_headers,
     org_slug,
+    pdf_with_text,
     register_candidate,
     register_recruiter,
 )
 
-PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n%%EOF\n"
+PDF = pdf_with_text(
+    "Jane Doe jane.doe@example.com +1 (415) 555-0100 Software Engineer Jan 2018 - Present Acme 2014 - 2017 Globex"
+)
 
 
 def _candidate(client, email="c@acme.com"):
@@ -28,10 +31,12 @@ def test_candidate_uploads_pdf(client):
     r = _upload(client, headers)
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["status"] == "uploaded"
+    assert body["status"] == "parsed"
     assert body["mime"] == "application/pdf"
     assert body["size"] == len(PDF)
     assert len(body["sha256"]) == 64
+    assert body["profile"]["parsed"]["emails"] == ["jane.doe@example.com"]
+    assert body["profile"]["parser_version"] == "extract-v1"
 
 
 def test_duplicate_hash_returns_existing(client):
@@ -66,6 +71,8 @@ def test_candidate_can_get_and_download_own(client):
     got = client.get(f"{API}/resumes/{created['id']}", headers=headers)
     assert got.status_code == 200
     assert got.json()["id"] == created["id"]
+
+    assert got.json()["profile"]["parsed"]["emails"] == ["jane.doe@example.com"]
 
     dl = client.get(f"{API}/resumes/{created['id']}/download", headers=headers)
     assert dl.status_code == 200

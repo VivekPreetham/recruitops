@@ -39,7 +39,7 @@ async def upload_resume(
     data = await _read_limited(file)
     resume, created = resume_service.upload(db, user, data)
     response.status_code = 201 if created else 200
-    return resume
+    return resume_service.to_out(db, resume)
 
 
 @router.get("/{resume_id}", response_model=ResumeOut)
@@ -48,7 +48,8 @@ def get_resume(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return resume_service.get_resume(db, user, resume_id)
+    resume = resume_service.get_resume(db, user, resume_id)
+    return resume_service.to_out(db, resume)
 
 
 @router.get("/{resume_id}/download")

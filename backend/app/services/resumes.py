@@ -5,10 +5,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import InvalidUploadError, NotFoundError
-from app.db.models import Candidate, Resume, ResumeStatus, User, UserRole
+from app.db.models import Candidate, CandidateProfile, Resume, ResumeStatus, User, UserRole
 from app.db.repositories import candidates as candidate_repo
+from app.db.repositories import profiles as profile_repo
 from app.db.repositories import resumes as resume_repo
+from app.infra.pdf import extract_text
 from app.infra.storage import Storage, get_storage
+from app.schemas.resumes import ProfileOut, ResumeOut
+from app.services.resume_extract import PARSER_VERSION, extract_fields, total_years
 
 PDF_MAGIC = b"%PDF"
 PDF_MIME = "application/pdf"
@@ -59,8 +63,46 @@ def upload(
         status=ResumeStatus.uploaded,
     )
     db.add(resume)
+    db.flush()
+    _parse_into_profile(db, resume, data)
     db.commit()
     return resume, True
+
+
+def _parse_into_profile(db: Session, resume: Resume, data: bytes) -> None:
+    try:
+        text = extract_text(data)
+        fields = extract_fields(text)
+        profile = CandidateProfile(
+            organization_id=resume.organization_id,
+            candidate_id=resume.candidate_id,
+            resume_id=resume.id,
+            parsed=fields,
+            total_years=total_years(fields["date_ranges"]),
+            parser_version=PARSER_VERSION,
+        )
+        db.add(profile)
+        resume.status = ResumeStatus.parsed
+        resume.error = None
+    except Exception as exc:
+        resume.status = ResumeStatus.failed
+        resume.error = str(exc)[:500]
+
+
+def to_out(db: Session, resume: Resume) -> ResumeOut:
+    row = profile_repo.get_by_resume_id(db, resume.organization_id, resume.id)
+    return ResumeOut(
+        id=resume.id,
+        organization_id=resume.organization_id,
+        candidate_id=resume.candidate_id,
+        sha256=resume.sha256,
+        mime=resume.mime,
+        size=resume.size,
+        status=resume.status,
+        error=resume.error,
+        created_at=resume.created_at,
+        profile=ProfileOut.model_validate(row) if row else None,
+    )
 
 
 def get_resume(db: Session, user: User, resume_id: uuid.UUID) -> Resume:
