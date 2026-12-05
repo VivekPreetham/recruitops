@@ -13,6 +13,7 @@ from app.infra.pdf import extract_text
 from app.infra.storage import Storage, get_storage
 from app.schemas.resumes import ProfileOut, ResumeOut
 from app.services import skills as skill_service
+from app.services.pii import redact_pii
 from app.services.resume_extract import PARSER_VERSION, extract_fields, total_years
 
 PDF_MAGIC = b"%PDF"
@@ -74,11 +75,20 @@ def _parse_into_profile(db: Session, resume: Resume, data: bytes) -> None:
     try:
         text = extract_text(data)
         fields = extract_fields(text)
+        candidate = db.get(Candidate, resume.candidate_id)
+        account = db.get(User, candidate.user_id) if candidate else None
+        redacted = redact_pii(
+            text,
+            emails=fields["emails"],
+            phones=fields["phones"],
+            names=[account.full_name] if account else [],
+        )
         profile = CandidateProfile(
             organization_id=resume.organization_id,
             candidate_id=resume.candidate_id,
             resume_id=resume.id,
             parsed=fields,
+            redacted_text=redacted,
             total_years=total_years(fields["date_ranges"]),
             parser_version=PARSER_VERSION,
         )
@@ -101,6 +111,7 @@ def to_out(db: Session, resume: Resume) -> ResumeOut:
             id=row.id,
             parsed=row.parsed,
             skills=skill_service.canonical_names_for_profile(db, row.id),
+            redacted_text=row.redacted_text,
             total_years=row.total_years,
             parser_version=row.parser_version,
         )

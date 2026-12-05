@@ -42,6 +42,11 @@ def test_candidate_uploads_pdf(client):
     assert "Docker" in body["profile"]["skills"]
     assert "Python" in body["profile"]["skills"]
     assert "postgres" not in body["profile"]["skills"]
+    redacted = body["profile"]["redacted_text"]
+    assert redacted
+    assert "jane.doe@example.com" not in redacted.lower()
+    assert "555-0100" not in redacted
+    assert "Python" in redacted
 
 
 def test_duplicate_hash_returns_existing(client):

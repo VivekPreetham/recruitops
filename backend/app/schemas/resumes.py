@@ -13,6 +13,7 @@ class ProfileOut(BaseModel):
     id: uuid.UUID
     parsed: dict
     skills: list[str] = []
+    redacted_text: str | None = None
     total_years: Decimal | None
     parser_version: str
 
