@@ -12,6 +12,7 @@ from app.db.repositories import resumes as resume_repo
 from app.infra.pdf import extract_text
 from app.infra.storage import Storage, get_storage
 from app.schemas.resumes import ProfileOut, ResumeOut
+from app.services import skills as skill_service
 from app.services.resume_extract import PARSER_VERSION, extract_fields, total_years
 
 PDF_MAGIC = b"%PDF"
@@ -82,6 +83,9 @@ def _parse_into_profile(db: Session, resume: Resume, data: bytes) -> None:
             parser_version=PARSER_VERSION,
         )
         db.add(profile)
+        db.flush()
+        names = skill_service.attach_to_profile(db, profile.id, resume.organization_id, text)
+        profile.parsed = {**fields, "skills": names}
         resume.status = ResumeStatus.parsed
         resume.error = None
     except Exception as exc:
@@ -91,6 +95,15 @@ def _parse_into_profile(db: Session, resume: Resume, data: bytes) -> None:
 
 def to_out(db: Session, resume: Resume) -> ResumeOut:
     row = profile_repo.get_by_resume_id(db, resume.organization_id, resume.id)
+    profile = None
+    if row is not None:
+        profile = ProfileOut(
+            id=row.id,
+            parsed=row.parsed,
+            skills=skill_service.canonical_names_for_profile(db, row.id),
+            total_years=row.total_years,
+            parser_version=row.parser_version,
+        )
     return ResumeOut(
         id=resume.id,
         organization_id=resume.organization_id,
@@ -101,7 +114,7 @@ def to_out(db: Session, resume: Resume) -> ResumeOut:
         status=resume.status,
         error=resume.error,
         created_at=resume.created_at,
-        profile=ProfileOut.model_validate(row) if row else None,
+        profile=profile,
     )
 
 

@@ -8,7 +8,8 @@ from tests.helpers import (
 )
 
 PDF = pdf_with_text(
-    "Jane Doe jane.doe@example.com +1 (415) 555-0100 Software Engineer Jan 2018 - Present Acme 2014 - 2017 Globex"
+    "Jane Doe jane.doe@example.com +1 (415) 555-0100 Software Engineer "
+    "Skills: postgres Docker Python Jan 2018 - Present Acme 2014 - 2017 Globex"
 )
 
 
@@ -37,6 +38,10 @@ def test_candidate_uploads_pdf(client):
     assert len(body["sha256"]) == 64
     assert body["profile"]["parsed"]["emails"] == ["jane.doe@example.com"]
     assert body["profile"]["parser_version"] == "extract-v1"
+    assert "PostgreSQL" in body["profile"]["skills"]
+    assert "Docker" in body["profile"]["skills"]
+    assert "Python" in body["profile"]["skills"]
+    assert "postgres" not in body["profile"]["skills"]
 
 
 def test_duplicate_hash_returns_existing(client):

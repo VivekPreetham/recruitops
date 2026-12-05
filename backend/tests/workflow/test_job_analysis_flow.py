@@ -1,6 +1,10 @@
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from sqlalchemy import select
+
+from app.db.models import JobRequirementSkill, Skill
+from app.db.session import SessionLocal
 from app.orchestration.graphs.job_analysis import build_job_analysis_graph
 from app.schemas.job_requirements import JobRequirements
 from app.services import job_analysis as analysis_service
@@ -94,6 +98,16 @@ def test_confirm_with_edits_saves_version_1(client, install_llm):
     status = client.get(f"{API}/jobs/{job['id']}/analysis", headers=headers).json()
     assert status["status"] == "confirmed"
     assert "Git" in status["requirements"]["required_skills"]
+
+    with SessionLocal() as db:
+        names = set(
+            db.scalars(
+                select(Skill.canonical_name)
+                .join(JobRequirementSkill, JobRequirementSkill.skill_id == Skill.id)
+                .where(JobRequirementSkill.job_requirements_id == r.json()["id"])
+            )
+        )
+        assert {"Python", "LangChain", "Git", "Docker"} <= names
 
 
 def test_reanalysis_creates_version_2(client, install_llm):

@@ -13,6 +13,7 @@ from app.orchestration.graphs.job_analysis import build_job_analysis_graph
 from app.schemas.job_analysis import AnalysisStatus
 from app.schemas.job_requirements import JobRequirements
 from app.services import jobs as job_service
+from app.services import skills as skill_service
 
 
 def _graph():
@@ -100,6 +101,8 @@ def confirm_requirements(
     )
     db.add(record)
     try:
+        db.flush()
+        skill_service.link_job_requirements(db, record, confirmed)
         db.commit()
     except IntegrityError:
         db.rollback()
