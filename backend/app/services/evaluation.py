@@ -129,19 +129,11 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
     if "final_score" in evaluation:
         raise AppError("LLM evaluation included a numeric score")
 
-    experience = analyses["experience"]
-    education = analyses["education"]
-    required_match = scoring_service.skill_match(required, candidate_skills)
-    breakdown = scoring_service.score(
+    breakdown = scoring_service.score_from_analyses(
+        analyses=analyses,
         candidate_skills=candidate_skills,
         required_skills=required,
         preferred_skills=preferred,
-        ratings={
-            "experience": experience["overall"],
-            "responsibilities": experience["responsibilities"],
-            "education": education["overall"],
-        },
-        missing_required=required_match < 1.0,
     )
 
     row = Evaluation(

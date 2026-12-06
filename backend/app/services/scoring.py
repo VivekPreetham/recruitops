@@ -70,7 +70,7 @@ def score(
         outcome: Outcome = "needs_review"
     elif final >= t["advance"]:
         outcome = "recruiter_review"
-    elif final < t["reject"]:
+    elif final <= t["reject"]:
         outcome = "reject_recommended"
     else:
         outcome = "recruiter_review"
@@ -85,3 +85,27 @@ def score(
         "required_skill_match": round(required_match, 4),
         "preferred_skill_match": round(preferred_match, 4),
     }
+
+
+def score_from_analyses(
+    *,
+    analyses: dict,
+    candidate_skills: list[str],
+    required_skills: list[str],
+    preferred_skills: list[str],
+) -> dict:
+    """Map specialist ratings + catalog skills to a score. LLM output is not a number."""
+    experience = analyses["experience"]
+    education = analyses["education"]
+    required_match = skill_match(required_skills, candidate_skills)
+    return score(
+        candidate_skills=candidate_skills,
+        required_skills=required_skills,
+        preferred_skills=preferred_skills,
+        ratings={
+            "experience": experience["overall"],
+            "responsibilities": experience["responsibilities"],
+            "education": education["overall"],
+        },
+        missing_required=required_match < 1.0,
+    )
