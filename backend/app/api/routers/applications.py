@@ -1,0 +1,62 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, require_role
+from app.db.models import User, UserRole
+from app.db.session import get_db
+from app.schemas.applications import ApplicationOut
+from app.schemas.common import Page
+from app.services import applications as application_service
+
+router = APIRouter(tags=["applications"])
+
+
+@router.post(
+    "/jobs/{job_id}/apply",
+    response_model=ApplicationOut,
+    status_code=201,
+)
+def apply_to_job(
+    job_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.candidate)),
+):
+    return application_service.apply_to_job(db, user, job_id)
+
+
+@router.get("/applications", response_model=Page[ApplicationOut])
+def list_applications(
+    job_id: uuid.UUID | None = None,
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    items, total = application_service.list_applications(
+        db, user, job_id=job_id, page=page, size=size
+    )
+    return Page(items=items, total=total, page=page, size=size)
+
+
+@router.get("/me/applications", response_model=Page[ApplicationOut])
+def list_my_applications(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.candidate)),
+):
+    items, total = application_service.list_applications(
+        db, user, job_id=None, page=page, size=size
+    )
+    return Page(items=items, total=total, page=page, size=size)
+
+
+@router.get("/applications/{application_id}", response_model=ApplicationOut)
+def get_application(
+    application_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return application_service.get_application(db, user, application_id)

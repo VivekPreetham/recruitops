@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api.routers import auth, jobs, resumes
+from app.api.routers import applications, auth, jobs, resumes
 from app.core.errors import AppError
 
 app = FastAPI(
@@ -24,3 +24,4 @@ def health():
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(jobs.router, prefix="/api/v1")
 app.include_router(resumes.router, prefix="/api/v1")
+app.include_router(applications.router, prefix="/api/v1")
