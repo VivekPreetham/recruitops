@@ -1,6 +1,7 @@
 from app.db.models.application import Application, ApplicationStatus
 from app.db.models.candidate import Candidate
 from app.db.models.evaluation import Evaluation, EvaluationEvidence
+from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job_requirement_skills import JobRequirementSkill, RequirementSkillLevel
 from app.db.models.job_requirements import JobRequirementsRecord
 from app.db.models.jobs import Job, JobStatus
@@ -10,6 +11,14 @@ from app.db.models.resume import Resume, ResumeStatus
 from app.db.models.scoring import ScoringConfig
 from app.db.models.skill import Skill, SkillAlias
 from app.db.models.user import RefreshToken, User, UserRole
+from app.db.models.workflow import (
+    ActorType,
+    RecruiterDecision,
+    RecruiterDecisionAction,
+    RecruitmentEvent,
+    WorkflowRun,
+    WorkflowRunStatus,
+)
 
 __all__ = [
     "Application",
@@ -19,6 +28,7 @@ __all__ = [
     "CandidateSkill",
     "Evaluation",
     "EvaluationEvidence",
+    "IdempotencyKey",
     "Job",
     "JobRequirementSkill",
     "JobRequirementsRecord",
@@ -34,4 +44,10 @@ __all__ = [
     "SkillSource",
     "User",
     "UserRole",
+    "ActorType",
+    "RecruiterDecision",
+    "RecruiterDecisionAction",
+    "RecruitmentEvent",
+    "WorkflowRun",
+    "WorkflowRunStatus",
 ]
