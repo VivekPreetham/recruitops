@@ -27,6 +27,7 @@ from app.db.repositories import profiles as profile_repo
 from app.orchestration.checkpointer import get_checkpointer
 from app.orchestration.graphs.application import build_application_graph
 from app.schemas.evaluations import DecisionIn, DecisionOut, EvaluationOut
+from app.services import idempotency as idempotency_service
 from app.services import skills as skill_service
 from app.services.applications import get_application
 
@@ -143,9 +144,43 @@ def _add_event(
     )
 
 
-def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> EvaluationOut:
+def _record_stream(db, graph, payload, config, org_id, application_id, actor_type, actor_id=None):
+    for chunk in graph.stream(payload, config, stream_mode="updates"):
+        if not isinstance(chunk, dict):
+            continue
+        for node_name in chunk:
+            if str(node_name).startswith("__"):
+                continue
+            _add_event(
+                db,
+                org_id=org_id,
+                application_id=application_id,
+                event_type="graph_update",
+                actor_type=actor_type,
+                actor_id=actor_id,
+                payload={"node": node_name},
+            )
+
+
+def evaluate_application(
+    db: Session,
+    user: User,
+    application_id: uuid.UUID,
+    idempotency_key: str | None = None,
+) -> EvaluationOut:
     _require_staff(user)
     application = get_application(db, user, application_id)
+    return idempotency_service.replay_or_run(
+        db,
+        organization_id=user.organization_id,
+        key=idempotency_key,
+        payload={"op": "evaluate", "application_id": str(application_id)},
+        schema=EvaluationOut,
+        run=lambda: _evaluate_application(db, user, application),
+    )
+
+
+def _evaluate_application(db: Session, user: User, application) -> EvaluationOut:
     reqs = eval_repo.latest_requirements(db, user.organization_id, application.job_id)
     if reqs is None:
         raise ConflictError("Job requirements are not confirmed")
@@ -177,7 +212,9 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
     db.flush()
 
     try:
-        graph.invoke(
+        _record_stream(
+            db,
+            graph,
             {
                 "organization_id": str(user.organization_id),
                 "application_id": str(application.id),
@@ -190,6 +227,9 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
                 "preferred_skills": preferred,
             },
             config,
+            user.organization_id,
+            application.id,
+            ActorType.ai,
         )
     except Exception as exc:
         run.status = WorkflowRunStatus.failed
@@ -240,16 +280,42 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
     return _to_out(row, eval_repo.evidence_for(db, row.id))
 
 
-def submit_decision(db: Session, user: User, application_id: uuid.UUID, body: DecisionIn) -> DecisionOut:
+def submit_decision(
+    db: Session,
+    user: User,
+    application_id: uuid.UUID,
+    body: DecisionIn,
+    idempotency_key: str | None = None,
+) -> DecisionOut:
     _require_staff(user)
     application = get_application(db, user, application_id)
+    return idempotency_service.replay_or_run(
+        db,
+        organization_id=user.organization_id,
+        key=idempotency_key,
+        payload={"op": "decision", "application_id": str(application_id), **body.model_dump()},
+        schema=DecisionOut,
+        run=lambda: _submit_decision(db, user, application, body),
+    )
+
+
+def _submit_decision(db: Session, user: User, application, body: DecisionIn) -> DecisionOut:
     graph, config = _graph(), _config(application.thread_id)
     snap = graph.get_state(config)
     if not snap.next:
         raise ConflictError("No recruiter decision is pending")
 
     try:
-        graph.invoke(Command(resume=body.model_dump()), config)
+        _record_stream(
+            db,
+            graph,
+            Command(resume=body.model_dump()),
+            config,
+            user.organization_id,
+            application.id,
+            ActorType.user,
+            user.id,
+        )
     except ValueError as exc:
         raise AppError(str(exc)) from exc
 

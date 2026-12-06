@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_role
@@ -72,8 +72,11 @@ def evaluate_application(
     application_id: uuid.UUID,
     db: Session = Depends(get_db),
     user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
-    return evaluation_service.evaluate_application(db, user, application_id)
+    return evaluation_service.evaluate_application(
+        db, user, application_id, idempotency_key=idempotency_key
+    )
 
 
 @router.get("/applications/{application_id}/evaluation", response_model=EvaluationOut)
@@ -94,5 +97,8 @@ def submit_decision(
     body: DecisionIn,
     db: Session = Depends(get_db),
     user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
-    return evaluation_service.submit_decision(db, user, application_id, body)
+    return evaluation_service.submit_decision(
+        db, user, application_id, body, idempotency_key=idempotency_key
+    )
