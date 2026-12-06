@@ -87,7 +87,7 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 3. Resume pipeline | **DONE** (upload + local storage, regex parse, skill aliases, PII redaction, semantic LLM on redacted text, ARQ 202, injection tests). |
 | 4. Candidate Evaluation subgraph + scoring engine | **DONE** (apply, ScoringService, five agents, evaluation subgraph, evaluate API + evidence persist, bias swap). |
 | 5. Main application graph (routing, HITL, streaming) | **DONE** (main graph + recruiter interrupt, /decision, audit, SSE, Idempotency-Key, restart/resume). |
-| 6. Rankings, comparison, recruiter frontend | not started |
+| 6. Rankings, comparison, recruiter frontend | IN PROGRESS (CP1: rankings API) |
 | 7. Interview subgraph + candidate portal | not started |
 | 8. Recruiter AI assistant (tools) | not started |
 | 9. Time travel, observability, admin tools | not started |

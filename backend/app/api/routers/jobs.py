@@ -9,7 +9,9 @@ from app.db.models import JobStatus, User, UserRole
 from app.db.session import get_db
 from app.schemas.common import Page
 from app.schemas.jobs import JobCreate, JobUpdate, JobOut
+from app.schemas.rankings import RankingRow
 from app.services import jobs as job_service
+from app.services import rankings as ranking_service
 from app.schemas.job_analysis import AnalysisStatus, ConfirmRequest, JobRequirementsOut
 from app.services import job_analysis as analysis_service
 
@@ -92,3 +94,22 @@ def confirm_job_requirements(
     user: User = Depends(require_role(*STAFF)),
 ):
     return analysis_service.confirm_requirements(db, user, job_id, body.requirements)
+
+
+@router.get("/{job_id}/rankings", response_model=Page[RankingRow])
+def list_job_rankings(
+    job_id: uuid.UUID,
+    min_score: float | None = Query(default=None, ge=0, le=100),
+    skill: str | None = None,
+    sort: str = Query(default="score_desc"),
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(*STAFF)),
+):
+    if sort not in ("score_desc", "score_asc", "created_at"):
+        sort = "score_desc"
+    items, total = ranking_service.list_rankings(
+        db, user, job_id, min_score=min_score, skill=skill, sort=sort, page=page, size=size
+    )
+    return Page(items=items, total=total, page=page, size=size)
