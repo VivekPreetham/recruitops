@@ -7,6 +7,26 @@ PASSWORD = "password123"
 API = "/api/v1"
 
 
+class FakeLLM:
+    """Scripted stand-in for a chat model. Last result repeats."""
+
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = 0
+        self.messages = None
+
+    def with_structured_output(self, schema, **kwargs):
+        return self
+
+    def invoke(self, messages):
+        self.calls += 1
+        self.messages = messages
+        item = self.results.pop(0) if len(self.results) > 1 else self.results[0]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
 def register_recruiter(client, email: str, org_name: str):
     r = client.post(
         f"{API}/auth/register/recruiter",
@@ -44,6 +64,38 @@ def auth_headers(client, email: str) -> dict:
     r = client.post(f"{API}/auth/login", json={"email": email, "password": PASSWORD})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def pdf_with_text(text: str) -> bytes:
+    """Minimal one-page PDF with Helvetica text that pypdf can extract."""
+    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    stream = f"BT /F1 12 Tf 50 700 Td ({escaped}) Tj ET\n".encode("latin-1", "replace")
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        (
+            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+        ),
+        b"4 0 obj << /Length %d >> stream\n" % len(stream) + stream + b"endstream\nendobj\n",
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    ]
+    body = b"".join(objs)
+    xref_start = len(b"%PDF-1.4\n") + len(body)
+    offsets = [0]
+    pos = 0
+    for obj in objs:
+        offsets.append(len(b"%PDF-1.4\n") + pos)
+        pos += len(obj)
+    xref = b"xref\n0 6\n0000000000 65535 f \n"
+    for off in offsets[1:]:
+        xref += f"{off:010d} 00000 n \n".encode()
+    trailer = (
+        b"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n"
+        + str(xref_start).encode()
+        + b"\n%%EOF\n"
+    )
+    return b"%PDF-1.4\n" + body + xref + trailer
 
 
 def create_job(client, headers, title="AI Engineer") -> dict:
