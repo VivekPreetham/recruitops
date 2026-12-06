@@ -3,6 +3,10 @@
 var/
 __pycache__/
 node_modules/
+frontend/dist/
 *.pyc
 .ruff_cache/
 .pytest_cache/
+.agents/
+skills-lock.json
+
