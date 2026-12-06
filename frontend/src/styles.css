@@ -87,3 +87,8 @@ select {
 .dims div { display: flex; justify-content: space-between; gap: 1rem; }
 .dims dt { color: var(--muted); }
 .dims dd { margin: 0; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+.panel-ai { border-left: 4px solid var(--accent); }
+.panel-human { border-left: 4px solid var(--accent-2); }
+.checklist { margin: 0.5rem 0 0; padding-left: 1.2rem; }

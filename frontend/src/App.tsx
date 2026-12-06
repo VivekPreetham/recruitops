@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { isLoggedIn } from "./api";
+import ApplicationPage from "./pages/Application";
 import Compare from "./pages/Compare";
 import JobDetail from "./pages/JobDetail";
 import JobNew from "./pages/JobNew";
@@ -56,6 +57,14 @@ export default function App() {
         element={
           <Guard>
             <Compare />
+          </Guard>
+        }
+      />
+      <Route
+        path="/applications/:appId"
+        element={
+          <Guard>
+            <ApplicationPage />
           </Guard>
         }
       />

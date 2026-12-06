@@ -29,6 +29,37 @@ export type RankingRow = {
   evaluated_at: string;
 };
 
+export type Application = {
+  id: string;
+  job_id: string;
+  candidate_id: string;
+  status: string;
+  current_stage: string;
+  pending_action: string | null;
+};
+
+export type Evaluation = {
+  id: string;
+  application_id: string;
+  final_score: number;
+  recommendation: string;
+  outcome: string;
+  model: string | null;
+  score_breakdown: { dimensions?: Record<string, number>; version?: string };
+  evidence: { dimension: string; claim: string; evidence_text: string }[];
+  llm_output: { evaluation?: { strengths?: string[]; risks?: string[] } };
+};
+
+export type DecisionOut = {
+  application_id: string;
+  action: string;
+  final_status: string;
+  pending_action: string | null;
+  status: string;
+};
+
+export type SseEvent = { event: string; data: Record<string, unknown> };
+
 export type CompareOut = {
   job_id: string;
   candidates: (RankingRow & {
@@ -71,7 +102,8 @@ export async function api<T>(
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const detail = (data as { detail?: string }).detail || res.statusText;
+    const raw = (data as { detail?: unknown }).detail;
+    const detail = typeof raw === "string" ? raw : res.statusText;
     throw new Error(detail);
   }
   return data as T;
@@ -112,3 +144,48 @@ export const jobs = {
   compare: (id: string, application_ids: string[]) =>
     api<CompareOut>(`/jobs/${id}/compare`, { method: "POST", json: { application_ids } }),
 };
+
+export const applications = {
+  list: (jobId: string) =>
+    api<{ items: Application[]; total: number }>(`/applications?job_id=${jobId}`),
+  get: (id: string) => api<Application>(`/applications/${id}`),
+  evaluate: (id: string) =>
+    api<Evaluation>(`/applications/${id}/evaluate`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    }),
+  evaluation: (id: string) => api<Evaluation>(`/applications/${id}/evaluation`),
+  decide: (id: string, body: { action: string; notes?: string; override_reason?: string }) =>
+    api<DecisionOut>(`/applications/${id}/decision`, {
+      method: "POST",
+      json: body,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    }),
+};
+
+export async function readWorkflowStream(applicationId: string): Promise<SseEvent[]> {
+  const t = token();
+  const res = await fetch(`${API}/workflows/${applicationId}/stream`, {
+    headers: t ? { Authorization: `Bearer ${t}` } : {},
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Could not load progress");
+  const text = await res.text();
+  const out: SseEvent[] = [];
+  let event = "message";
+  let buf = "";
+  for (const line of text.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) buf = line.slice(5).trim();
+    else if (line.trim() === "" && buf) {
+      try {
+        out.push({ event, data: JSON.parse(buf) as Record<string, unknown> });
+      } catch {
+        out.push({ event, data: { raw: buf } });
+      }
+      event = "message";
+      buf = "";
+    }
+  }
+  return out;
+}

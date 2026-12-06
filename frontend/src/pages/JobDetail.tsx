@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Job, jobs } from "../api";
+import { Application, Job, applications, jobs } from "../api";
 
 export default function JobDetail() {
   const { id } = useParams();
   const [job, setJob] = useState<Job | null>(null);
+  const [apps, setApps] = useState<Application[]>([]);
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -13,6 +14,10 @@ export default function JobDetail() {
       .get(id)
       .then(setJob)
       .catch((ex) => setErr(ex instanceof Error ? ex.message : "Not found"));
+    applications
+      .list(id)
+      .then((p) => setApps(p.items))
+      .catch(() => setApps([]));
   }, [id]);
 
   async function openJob() {
@@ -49,6 +54,21 @@ export default function JobDetail() {
       <p>
         <Link to={`/jobs/${job.id}/rankings`}>View rankings</Link>
       </p>
+      <h2>Applications</h2>
+      {apps.length === 0 ? (
+        <p className="muted">None yet. Candidates apply via POST /jobs/{"{id}"}/apply.</p>
+      ) : (
+        <ul className="job-list">
+          {apps.map((a) => (
+            <li key={a.id}>
+              <Link to={`/applications/${a.id}`}>
+                <strong>{a.id.slice(0, 8)}…</strong>
+                <div className="badge">{a.status}</div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

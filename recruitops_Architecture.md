@@ -87,7 +87,7 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 3. Resume pipeline | **DONE** (upload + local storage, regex parse, skill aliases, PII redaction, semantic LLM on redacted text, ARQ 202, injection tests). |
 | 4. Candidate Evaluation subgraph + scoring engine | **DONE** (apply, ScoringService, five agents, evaluation subgraph, evaluate API + evidence persist, bias swap). |
 | 5. Main application graph (routing, HITL, streaming) | **DONE** (main graph + recruiter interrupt, /decision, audit, SSE, Idempotency-Key, restart/resume). |
-| 6. Rankings, comparison, recruiter frontend | IN PROGRESS (CP4: rankings + compare UI) |
+| 6. Rankings, comparison, recruiter frontend | **DONE** (rankings + compare APIs, recruiter Vite UI through evaluate/decision + SSE checklist). |
 | 7. Interview subgraph + candidate portal | not started |
 | 8. Recruiter AI assistant (tools) | not started |
 | 9. Time travel, observability, admin tools | not started |
@@ -575,7 +575,7 @@ Each phase: **Purpose → What we implement → LangGraph concepts → Deliverab
 - **Purpose:** make it usable; first full UI.
 - **Implement:** rankings endpoint (filter/sort/pagination); comparison endpoint + AI comparison explanation; React + Vite app: auth, dashboard, jobs, job details, rankings, compare, application evaluation page (AI recommendation vs recruiter decision panels), SSE progress checklist.
 - **Deliverables:** recruiter can run the entire flow in the browser.
-- **Done when:** end-to-end demo from job creation to recruiter decision.
+- **Done when:** end-to-end demo from job creation to recruiter decision. **Met** (candidate apply still via API; recruiter path is in the UI).
 
 ## Phase 7: Interview subgraph (Mode A) + candidate portal
 - **Purpose:** show deep HITL with multiple pauses and personalized AI planning.

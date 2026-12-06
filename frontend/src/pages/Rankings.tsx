@@ -115,7 +115,9 @@ export default function Rankings() {
                     onChange={() => toggle(row.application_id)}
                   />
                 </td>
-                <td>{row.candidate_name}</td>
+                <td>
+                  <Link to={`/applications/${row.application_id}`}>{row.candidate_name}</Link>
+                </td>
                 <td>{row.final_score.toFixed(1)}</td>
                 <td>{row.recommendation}</td>
                 <td>{row.outcome}</td>
