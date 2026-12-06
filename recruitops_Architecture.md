@@ -86,7 +86,7 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 2. LLM layer + Job Analysis graph (checkpointer + first interrupt) | **DONE** (analyze → interrupt → confirm, Postgres checkpointer, versioned `job_requirements`, workflow tests). Skills taxonomy deferred to Phase 3. |
 | 3. Resume pipeline | **DONE** (upload + local storage, regex parse, skill aliases, PII redaction, semantic LLM on redacted text, ARQ 202, injection tests). |
 | 4. Candidate Evaluation subgraph + scoring engine | **DONE** (apply, ScoringService, five agents, evaluation subgraph, evaluate API + evidence persist, bias swap). |
-| 5. Main application graph (routing, HITL, streaming) | not started |
+| 5. Main application graph (routing, HITL, streaming) | IN PROGRESS (CP1: audit + workflow_runs tables) |
 | 6. Rankings, comparison, recruiter frontend | not started |
 | 7. Interview subgraph + candidate portal | not started |
 | 8. Recruiter AI assistant (tools) | not started |

@@ -10,6 +10,14 @@ from app.db.models.resume import Resume, ResumeStatus
 from app.db.models.scoring import ScoringConfig
 from app.db.models.skill import Skill, SkillAlias
 from app.db.models.user import RefreshToken, User, UserRole
+from app.db.models.workflow import (
+    ActorType,
+    RecruiterDecision,
+    RecruiterDecisionAction,
+    RecruitmentEvent,
+    WorkflowRun,
+    WorkflowRunStatus,
+)
 
 __all__ = [
     "Application",
@@ -34,4 +42,10 @@ __all__ = [
     "SkillSource",
     "User",
     "UserRole",
+    "ActorType",
+    "RecruiterDecision",
+    "RecruiterDecisionAction",
+    "RecruitmentEvent",
+    "WorkflowRun",
+    "WorkflowRunStatus",
 ]
