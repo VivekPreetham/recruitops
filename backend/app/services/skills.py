@@ -153,3 +153,19 @@ def canonical_names_for_profile(db: Session, profile_id) -> list[str]:
             .order_by(Skill.canonical_name)
         )
     )
+
+
+def skill_names_for_requirements(
+    db: Session, job_requirements_id, level: RequirementSkillLevel
+) -> list[str]:
+    return list(
+        db.scalars(
+            select(Skill.canonical_name)
+            .join(JobRequirementSkill, JobRequirementSkill.skill_id == Skill.id)
+            .where(
+                JobRequirementSkill.job_requirements_id == job_requirements_id,
+                JobRequirementSkill.level == level,
+            )
+            .order_by(Skill.canonical_name)
+        )
+    )
