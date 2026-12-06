@@ -8,20 +8,33 @@ API = "/api/v1"
 
 
 class FakeLLM:
-    """Scripted stand-in for a chat model. Last result repeats."""
+    """Scripted stand-in for a chat model.
+
+    Pass a list for sequential replies (last item repeats), or a dict keyed by
+    Pydantic schema class so parallel graph nodes each get the matching draft.
+    """
 
     def __init__(self, results):
-        self.results = list(results)
+        self.results = results if isinstance(results, dict) else list(results)
         self.calls = 0
         self.messages = None
 
     def with_structured_output(self, schema, **kwargs):
-        return self
+        outer = self
 
-    def invoke(self, messages):
+        class _Bound:
+            def invoke(self, messages):
+                return outer._invoke(schema, messages)
+
+        return _Bound()
+
+    def _invoke(self, schema, messages):
         self.calls += 1
         self.messages = messages
-        item = self.results.pop(0) if len(self.results) > 1 else self.results[0]
+        if isinstance(self.results, dict):
+            item = self.results[schema]
+        else:
+            item = self.results.pop(0) if len(self.results) > 1 else self.results[0]
         if isinstance(item, Exception):
             raise item
         return item
