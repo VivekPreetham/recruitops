@@ -43,7 +43,8 @@ def _clean_tables():
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE evaluation_evidence, evaluations, scoring_configs, applications, "
+                "TRUNCATE idempotency_keys, recruitment_events, recruiter_decisions, workflow_runs, "
+                "evaluation_evidence, evaluations, scoring_configs, applications, "
                 "job_requirement_skills, candidate_skills, candidate_profiles, "
                 "resumes, skill_aliases, skills, candidates, job_requirements, "
                 "refresh_tokens, jobs, users, organizations "

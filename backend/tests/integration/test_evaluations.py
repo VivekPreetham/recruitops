@@ -2,7 +2,9 @@ from datetime import UTC, datetime
 
 from app.db.models import JobRequirementsRecord
 from app.db.session import SessionLocal
-from app.orchestration.subgraphs.evaluation import build_evaluation_subgraph
+from langgraph.checkpoint.memory import InMemorySaver
+
+from app.orchestration.graphs.application import build_application_graph
 from app.schemas.evaluation_outputs import (
     EducationAnalysis,
     EvaluationResult,
@@ -103,7 +105,10 @@ def _confirm(job_id, org_id, user_id, data=REQS):
 
 def _install_eval_llm(monkeypatch, drafts=None):
     llm = FakeLLM(drafts or DRAFTS)
-    monkeypatch.setattr(evaluation_service, "_graph", lambda: build_evaluation_subgraph(llm=llm))
+    saver = InMemorySaver()
+    monkeypatch.setattr(
+        evaluation_service, "_graph", lambda: build_application_graph(saver, llm=llm)
+    )
     return llm
 
 

@@ -23,3 +23,23 @@ class EvaluationState(TypedDict, total=False):
     preferred_skills: list[str]
     analyses: Annotated[dict, merge_dicts]
     evaluation: dict
+
+
+class ApplicationState(TypedDict, total=False):
+    organization_id: str
+    application_id: str
+    job_id: str
+    candidate_id: str
+    redacted_resume: str
+    job_requirements: dict
+    candidate_skills: list[str]
+    required_skills: list[str]
+    preferred_skills: list[str]
+    analyses: Annotated[dict, merge_dicts]
+    evaluation: dict
+    score_breakdown: dict
+    outcome: str
+    pending_action: str
+    route_label: str
+    recruiter_decision: dict
+    final_status: str
