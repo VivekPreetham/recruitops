@@ -16,6 +16,30 @@ export type Job = {
   created_at: string;
 };
 
+export type RankingRow = {
+  application_id: string;
+  candidate_id: string;
+  candidate_name: string;
+  status: string;
+  pending_action: string | null;
+  evaluation_id: string;
+  final_score: number;
+  outcome: string;
+  recommendation: string;
+  evaluated_at: string;
+};
+
+export type CompareOut = {
+  job_id: string;
+  candidates: (RankingRow & {
+    score_breakdown: Record<string, unknown>;
+    dimensions: Record<string, number>;
+  })[];
+  deltas: { dimension: string; scores: Record<string, number>; spread: number }[];
+  explanation: { summary: string; notes: string[] };
+  source: string;
+};
+
 function token(): string | null {
   return localStorage.getItem("access_token");
 }
@@ -72,4 +96,19 @@ export const jobs = {
     api<Job>("/jobs", { method: "POST", json: { title, description } }),
   update: (id: string, body: Partial<Pick<Job, "title" | "description" | "status">>) =>
     api<Job>(`/jobs/${id}`, { method: "PATCH", json: body }),
+  rankings: (
+    id: string,
+    params: { min_score?: string; skill?: string; sort?: string } = {},
+  ) => {
+    const q = new URLSearchParams();
+    if (params.sort) q.set("sort", params.sort);
+    if (params.min_score) q.set("min_score", params.min_score);
+    if (params.skill) q.set("skill", params.skill);
+    const qs = q.toString();
+    return api<{ items: RankingRow[]; total: number }>(
+      `/jobs/${id}/rankings${qs ? `?${qs}` : ""}`,
+    );
+  },
+  compare: (id: string, application_ids: string[]) =>
+    api<CompareOut>(`/jobs/${id}/compare`, { method: "POST", json: { application_ids } }),
 };

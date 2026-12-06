@@ -72,3 +72,18 @@ button.link { background: none; color: var(--accent); padding: 0; }
   color: var(--accent-2);
 }
 pre.desc { white-space: pre-wrap; font: inherit; margin: 0; }
+.shell.wide { max-width: 1100px; }
+select {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+.table { width: 100%; border-collapse: collapse; background: var(--card); }
+.table th, .table td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--line); }
+.table th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+.dims { display: grid; gap: 0.2rem; margin: 0; }
+.dims div { display: flex; justify-content: space-between; gap: 1rem; }
+.dims dt { color: var(--muted); }
+.dims dd { margin: 0; }

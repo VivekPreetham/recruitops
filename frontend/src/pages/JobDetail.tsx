@@ -46,7 +46,9 @@ export default function JobDetail() {
       <div className="card">
         <pre className="desc">{job.description}</pre>
       </div>
-      <p className="muted">Rankings, compare, and evaluation land in the next checkpoints.</p>
+      <p>
+        <Link to={`/jobs/${job.id}/rankings`}>View rankings</Link>
+      </p>
     </div>
   );
 }

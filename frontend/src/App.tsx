@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { isLoggedIn } from "./api";
+import Compare from "./pages/Compare";
 import JobDetail from "./pages/JobDetail";
 import JobNew from "./pages/JobNew";
 import Jobs from "./pages/Jobs";
 import Login from "./pages/Login";
+import Rankings from "./pages/Rankings";
 import Register from "./pages/Register";
 
 function Guard({ children }: { children: ReactNode }) {
@@ -38,6 +40,22 @@ export default function App() {
         element={
           <Guard>
             <JobDetail />
+          </Guard>
+        }
+      />
+      <Route
+        path="/jobs/:id/rankings"
+        element={
+          <Guard>
+            <Rankings />
+          </Guard>
+        }
+      />
+      <Route
+        path="/jobs/:id/compare"
+        element={
+          <Guard>
+            <Compare />
           </Guard>
         }
       />
