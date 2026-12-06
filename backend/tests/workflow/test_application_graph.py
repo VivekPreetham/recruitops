@@ -174,3 +174,76 @@ def test_override_advance_with_reason_advances():
     done = graph.get_state(config)
     assert done.next == ()
     assert done.values["final_status"] == "advanced"
+
+
+def test_pause_survives_a_new_graph_on_the_same_checkpointer():
+    """Process restart: drop the compiled graph, keep the saver, resume."""
+    saver = InMemorySaver()
+    llm = FakeLLM(DRAFTS)
+    config = {"configurable": {"thread_id": "app:restart"}}
+    payload = {
+        "redacted_resume": "Python and PostgreSQL at Acme.",
+        "required_skills": ["Python", "PostgreSQL"],
+        "preferred_skills": ["Docker"],
+        "candidate_skills": ["Python", "PostgreSQL", "Docker"],
+        "job_requirements": {},
+    }
+    first = build_application_graph(saver, llm=llm)
+    first.invoke(payload, config)
+    assert first.get_state(config).next == ("recruiter_decision",)
+    del first
+
+    restarted = build_application_graph(saver, llm=llm)
+    snap = restarted.get_state(config)
+    assert snap.next == ("recruiter_decision",)
+    assert snap.values["outcome"] == "recruiter_review"
+    restarted.invoke(Command(resume={"action": "reject", "notes": "after restart"}), config)
+    done = restarted.get_state(config)
+    assert done.next == ()
+    assert done.values["final_status"] == "rejected"
+    assert done.values["recruiter_decision"]["notes"] == "after restart"
+
+
+@pytest.mark.parametrize(
+    ("payload", "drafts", "outcome"),
+    [
+        (
+            {
+                "redacted_resume": "Python and PostgreSQL.",
+                "required_skills": ["Python", "PostgreSQL"],
+                "preferred_skills": ["Docker"],
+                "candidate_skills": ["Python", "PostgreSQL", "Docker"],
+                "job_requirements": {},
+            },
+            DRAFTS,
+            "recruiter_review",
+        ),
+        (
+            {
+                "redacted_resume": "Python only.",
+                "required_skills": ["Python", "PostgreSQL"],
+                "preferred_skills": [],
+                "candidate_skills": ["Python"],
+                "job_requirements": {},
+            },
+            DRAFTS,
+            "needs_review",
+        ),
+        (
+            {
+                "redacted_resume": "Python listed.",
+                "required_skills": ["Python"],
+                "preferred_skills": ["Docker"],
+                "candidate_skills": ["Python"],
+                "job_requirements": {},
+            },
+            WEAK_DRAFTS,
+            "reject_recommended",
+        ),
+    ],
+)
+def test_every_routing_branch_still_interrupts(payload, drafts, outcome):
+    _, _, snap = _run(drafts, payload, thread=f"app:{outcome}")
+    assert snap.next == ("recruiter_decision",)
+    assert snap.values["outcome"] == outcome
+    assert snap.values["pending_action"] == "recruiter_decision"

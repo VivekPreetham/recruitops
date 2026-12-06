@@ -51,6 +51,38 @@ def test_recruiter_can_advance_and_audit_is_written(client, monkeypatch):
         assert run.status == WorkflowRunStatus.succeeded
 
 
+def test_decision_works_after_rebuilding_the_compiled_graph(client, monkeypatch):
+    """API restart: new graph object, same InMemorySaver thread."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from app.orchestration.graphs.application import build_application_graph
+    from app.services import evaluation as evaluation_service
+    from tests.helpers import FakeLLM
+    from tests.integration.test_evaluations import DRAFTS
+
+    saver = InMemorySaver()
+    llm = FakeLLM(DRAFTS)
+    monkeypatch.setattr(
+        evaluation_service, "_graph", lambda: build_application_graph(saver, llm=llm)
+    )
+    recruiter, rh, job = _open_job(client)
+    ch = _apply(client, "c@acme.com", "Skills: postgres Docker Python")
+    app_id = client.post(f"{API}/jobs/{job['id']}/apply", headers=ch).json()["id"]
+    _confirm(job["id"], recruiter["organization_id"], recruiter["id"])
+    assert client.post(f"{API}/applications/{app_id}/evaluate", headers=rh).status_code == 200
+
+    monkeypatch.setattr(
+        evaluation_service, "_graph", lambda: build_application_graph(saver, llm=llm)
+    )
+    r = client.post(
+        f"{API}/applications/{app_id}/decision",
+        headers=rh,
+        json={"action": "advance", "notes": "after rebuild"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["final_status"] == "advanced"
+
+
 def test_recruiter_can_reject(client, monkeypatch):
     rh, _, app_id, _ = _evaluate(client, monkeypatch)
     r = client.post(
