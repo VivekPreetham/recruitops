@@ -8,7 +8,7 @@ from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.schemas.applications import ApplicationOut
 from app.schemas.common import Page
-from app.schemas.evaluations import EvaluationOut
+from app.schemas.evaluations import DecisionIn, DecisionOut, EvaluationOut
 from app.services import applications as application_service
 from app.services import evaluation as evaluation_service
 
@@ -83,3 +83,16 @@ def get_evaluation(
     user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
 ):
     return evaluation_service.get_evaluation(db, user, application_id)
+
+
+@router.post(
+    "/applications/{application_id}/decision",
+    response_model=DecisionOut,
+)
+def submit_decision(
+    application_id: uuid.UUID,
+    body: DecisionIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
+):
+    return evaluation_service.submit_decision(db, user, application_id, body)

@@ -1,28 +1,37 @@
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
+from langgraph.types import Command
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.db.models import (
+    ActorType,
     ApplicationStatus,
     Evaluation,
     EvaluationEvidence,
+    RecruiterDecision,
+    RecruiterDecisionAction,
+    RecruitmentEvent,
     RequirementSkillLevel,
     User,
     UserRole,
+    WorkflowRun,
+    WorkflowRunStatus,
 )
-from app.db.repositories import applications as app_repo
 from app.db.repositories import evaluations as eval_repo
 from app.db.repositories import profiles as profile_repo
-from app.orchestration.subgraphs.evaluation import build_evaluation_subgraph
-from app.schemas.evaluations import EvaluationOut
-from app.services import scoring as scoring_service
+from app.orchestration.checkpointer import get_checkpointer
+from app.orchestration.graphs.application import build_application_graph
+from app.schemas.evaluations import DecisionIn, DecisionOut, EvaluationOut
 from app.services import skills as skill_service
 from app.services.applications import get_application
 
 STAFF = (UserRole.recruiter, UserRole.admin)
+GRAPH_NAME = "application"
 
 _STATUS = {
     "recruiter_review": ApplicationStatus.awaiting_recruiter_review,
@@ -32,7 +41,11 @@ _STATUS = {
 
 
 def _graph():
-    return build_evaluation_subgraph()
+    return build_application_graph(get_checkpointer())
+
+
+def _config(thread_id: str) -> dict:
+    return {"configurable": {"thread_id": thread_id}}
 
 
 def _require_staff(user: User) -> None:
@@ -97,6 +110,39 @@ def _evidence_rows(evaluation_id: uuid.UUID, analyses: dict, evaluation: dict) -
     return rows
 
 
+def _latest_run(db: Session, org_id: uuid.UUID, application_id: uuid.UUID) -> WorkflowRun | None:
+    return db.scalar(
+        select(WorkflowRun)
+        .where(
+            WorkflowRun.organization_id == org_id,
+            WorkflowRun.application_id == application_id,
+        )
+        .order_by(WorkflowRun.started_at.desc())
+    )
+
+
+def _add_event(
+    db: Session,
+    *,
+    org_id: uuid.UUID,
+    application_id: uuid.UUID,
+    event_type: str,
+    actor_type: ActorType,
+    actor_id: uuid.UUID | None,
+    payload: dict,
+) -> None:
+    db.add(
+        RecruitmentEvent(
+            organization_id=org_id,
+            application_id=application_id,
+            event_type=event_type,
+            actor_type=actor_type,
+            actor_id=actor_id,
+            payload=payload,
+        )
+    )
+
+
 def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> EvaluationOut:
     _require_staff(user)
     application = get_application(db, user, application_id)
@@ -107,6 +153,10 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
     if profile is None:
         raise AppError("Candidate has no parsed resume")
 
+    graph, config = _graph(), _config(application.thread_id)
+    if graph.get_state(config).next:
+        raise ConflictError("Evaluation already awaiting a recruiter decision")
+
     required = skill_service.skill_names_for_requirements(
         db, reqs.id, RequirementSkillLevel.required
     )
@@ -114,27 +164,45 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
         db, reqs.id, RequirementSkillLevel.preferred
     )
     candidate_skills = skill_service.canonical_names_for_profile(db, profile.id)
-
-    graph_out = _graph().invoke(
-        {
-            "redacted_resume": profile.redacted_text or "",
-            "job_requirements": reqs.data,
-            "candidate_skills": candidate_skills,
-            "required_skills": required,
-            "preferred_skills": preferred,
-        }
+    started = datetime.now(UTC)
+    run = WorkflowRun(
+        organization_id=user.organization_id,
+        application_id=application.id,
+        thread_id=application.thread_id,
+        graph_name=GRAPH_NAME,
+        status=WorkflowRunStatus.running,
+        started_at=started,
     )
-    analyses = graph_out["analyses"]
-    evaluation = graph_out["evaluation"]
-    if "final_score" in evaluation:
-        raise AppError("LLM evaluation included a numeric score")
+    db.add(run)
+    db.flush()
 
-    breakdown = scoring_service.score_from_analyses(
-        analyses=analyses,
-        candidate_skills=candidate_skills,
-        required_skills=required,
-        preferred_skills=preferred,
-    )
+    try:
+        graph.invoke(
+            {
+                "organization_id": str(user.organization_id),
+                "application_id": str(application.id),
+                "job_id": str(application.job_id),
+                "candidate_id": str(application.candidate_id),
+                "redacted_resume": profile.redacted_text or "",
+                "job_requirements": reqs.data,
+                "candidate_skills": candidate_skills,
+                "required_skills": required,
+                "preferred_skills": preferred,
+            },
+            config,
+        )
+    except Exception as exc:
+        run.status = WorkflowRunStatus.failed
+        run.finished_at = datetime.now(UTC)
+        run.error = str(exc)[:500]
+        db.commit()
+        raise
+
+    snap = graph.get_state(config)
+    values = snap.values
+    analyses = values["analyses"]
+    evaluation = values["evaluation"]
+    breakdown = values["score_breakdown"]
 
     row = Evaluation(
         application_id=application.id,
@@ -157,9 +225,77 @@ def evaluate_application(db: Session, user: User, application_id: uuid.UUID) -> 
     application.status = _STATUS[breakdown["outcome"]]
     application.current_stage = "evaluation"
     application.pending_action = "recruiter_decision"
+    run.status = WorkflowRunStatus.paused
+    _add_event(
+        db,
+        org_id=user.organization_id,
+        application_id=application.id,
+        event_type="evaluation_completed",
+        actor_type=ActorType.ai,
+        actor_id=None,
+        payload={"outcome": breakdown["outcome"], "final_score": breakdown["final_score"]},
+    )
     db.commit()
     db.refresh(row)
     return _to_out(row, eval_repo.evidence_for(db, row.id))
+
+
+def submit_decision(db: Session, user: User, application_id: uuid.UUID, body: DecisionIn) -> DecisionOut:
+    _require_staff(user)
+    application = get_application(db, user, application_id)
+    graph, config = _graph(), _config(application.thread_id)
+    snap = graph.get_state(config)
+    if not snap.next:
+        raise ConflictError("No recruiter decision is pending")
+
+    try:
+        graph.invoke(Command(resume=body.model_dump()), config)
+    except ValueError as exc:
+        raise AppError(str(exc)) from exc
+
+    done = graph.get_state(config)
+    decision = done.values["recruiter_decision"]
+    final_status = done.values.get("final_status") or "advanced"
+    now = datetime.now(UTC)
+    db.add(
+        RecruiterDecision(
+            organization_id=user.organization_id,
+            application_id=application.id,
+            stage="recruiter_review",
+            ai_recommendation=(done.values.get("evaluation") or {}).get("recommendation"),
+            action=RecruiterDecisionAction(decision["action"]),
+            notes=decision.get("notes"),
+            override_reason=decision.get("override_reason"),
+            decided_by=user.id,
+            decided_at=now,
+        )
+    )
+    _add_event(
+        db,
+        org_id=user.organization_id,
+        application_id=application.id,
+        event_type="recruiter_decision",
+        actor_type=ActorType.user,
+        actor_id=user.id,
+        payload={"action": decision["action"], "final_status": final_status},
+    )
+    run = _latest_run(db, user.organization_id, application.id)
+    if run is not None:
+        run.status = WorkflowRunStatus.succeeded
+        run.finished_at = now
+        run.error = None
+    if final_status == "rejected":
+        application.status = ApplicationStatus.rejected
+    application.current_stage = final_status
+    application.pending_action = None
+    db.commit()
+    return DecisionOut(
+        application_id=application.id,
+        action=decision["action"],
+        final_status=final_status,
+        pending_action=application.pending_action,
+        status=application.status,
+    )
 
 
 def get_evaluation(db: Session, user: User, application_id: uuid.UUID) -> EvaluationOut:
