@@ -45,6 +45,11 @@ psycopg==3.3.6
 psycopg-binary==3.3.6
 psycopg-pool==3.3.3
 pycparser==3.0
+python-multipart==0.0.34
+arq==0.28.0
+redis==5.3.1
+pypdf==7.2.0
+pdfplumber==0.11.11
 pydantic==2.13.5
 pydantic-settings==2.15.0
 pydantic_core==2.46.5

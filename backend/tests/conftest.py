@@ -30,15 +30,49 @@ def _schema():
 
 
 @pytest.fixture(autouse=True)
+def _tmp_storage(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _clean_tables():
     yield
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE job_requirements, refresh_tokens, jobs, users, organizations "
+                "TRUNCATE job_requirement_skills, candidate_skills, candidate_profiles, "
+                "resumes, skill_aliases, skills, candidates, job_requirements, "
+                "refresh_tokens, jobs, users, organizations "
                 "RESTART IDENTITY CASCADE"
             )
         )
+
+
+@pytest.fixture(autouse=True)
+def _inline_resume_jobs(monkeypatch):
+    """Tests do not run an ARQ worker; parse in-process after enqueue."""
+
+    async def _run(resume_id):
+        from app.worker.jobs import run_parse_job
+
+        run_parse_job(resume_id)
+
+    monkeypatch.setattr("app.worker.jobs.enqueue_parse", _run)
+    monkeypatch.setattr("app.api.routers.resumes.enqueue_parse", _run)
+
+
+@pytest.fixture(autouse=True)
+def _fake_resume_llm(monkeypatch):
+    """Resume parse must not call the real provider in tests."""
+    from app.schemas.resume_semantics import SemanticResume
+    from tests.helpers import FakeLLM
+
+    llm = FakeLLM([SemanticResume()])
+    monkeypatch.setattr("app.agents.resume_semantics.get_llm", lambda: llm)
+    return llm
 
 
 @pytest.fixture
