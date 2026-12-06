@@ -8,7 +8,9 @@ from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.schemas.applications import ApplicationOut
 from app.schemas.common import Page
+from app.schemas.evaluations import EvaluationOut
 from app.services import applications as application_service
+from app.services import evaluation as evaluation_service
 
 router = APIRouter(tags=["applications"])
 
@@ -60,3 +62,24 @@ def get_application(
     user: User = Depends(get_current_user),
 ):
     return application_service.get_application(db, user, application_id)
+
+
+@router.post(
+    "/applications/{application_id}/evaluate",
+    response_model=EvaluationOut,
+)
+def evaluate_application(
+    application_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
+):
+    return evaluation_service.evaluate_application(db, user, application_id)
+
+
+@router.get("/applications/{application_id}/evaluation", response_model=EvaluationOut)
+def get_evaluation(
+    application_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.recruiter, UserRole.admin)),
+):
+    return evaluation_service.get_evaluation(db, user, application_id)

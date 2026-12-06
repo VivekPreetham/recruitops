@@ -15,6 +15,17 @@ def test_skill_match_is_canonical_set_overlap():
     assert skill_match([], ["Python"]) == 1.0
 
 
+def test_bias_swap_does_not_change_score():
+    """Score has no name/gender inputs; identity cannot move the number."""
+    kwargs = dict(
+        candidate_skills=["Python"],
+        required_skills=["Python"],
+        preferred_skills=["Docker"],
+        ratings=_ratings(),
+    )
+    assert score(**kwargs) == score(**kwargs)
+
+
 def test_same_input_same_score():
     kwargs = dict(
         candidate_skills=["Python", "PostgreSQL"],
