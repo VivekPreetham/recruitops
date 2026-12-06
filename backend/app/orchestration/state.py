@@ -1,4 +1,10 @@
-from typing import TypedDict
+from typing import Annotated, TypedDict
+
+
+def merge_dicts(left: dict | None, right: dict | None) -> dict:
+    """Reducer: parallel nodes each write one key; later updates win on the same key."""
+    return {**(left or {}), **(right or {})}
+
 
 class JobAnalysisState(TypedDict, total=False):
     job_id: str
@@ -7,3 +13,13 @@ class JobAnalysisState(TypedDict, total=False):
     requirements: dict
     confirmed: dict
     confirmed_by: str
+
+
+class EvaluationState(TypedDict, total=False):
+    redacted_resume: str
+    job_requirements: dict
+    candidate_skills: list[str]
+    required_skills: list[str]
+    preferred_skills: list[str]
+    analyses: Annotated[dict, merge_dicts]
+    evaluation: dict

@@ -43,7 +43,8 @@ def _clean_tables():
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE job_requirement_skills, candidate_skills, candidate_profiles, "
+                "TRUNCATE evaluation_evidence, evaluations, scoring_configs, applications, "
+                "job_requirement_skills, candidate_skills, candidate_profiles, "
                 "resumes, skill_aliases, skills, candidates, job_requirements, "
                 "refresh_tokens, jobs, users, organizations "
                 "RESTART IDENTITY CASCADE"

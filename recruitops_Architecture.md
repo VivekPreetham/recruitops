@@ -85,7 +85,7 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 1. Auth, RBAC, Jobs CRUD, multi-tenancy | **DONE** (register/login/refresh/logout/me, jobs CRUD, RBAC + cross-org isolation tests). |
 | 2. LLM layer + Job Analysis graph (checkpointer + first interrupt) | **DONE** (analyze → interrupt → confirm, Postgres checkpointer, versioned `job_requirements`, workflow tests). Skills taxonomy deferred to Phase 3. |
 | 3. Resume pipeline | **DONE** (upload + local storage, regex parse, skill aliases, PII redaction, semantic LLM on redacted text, ARQ 202, injection tests). |
-| 4. Candidate Evaluation subgraph + scoring engine | NEXT |
+| 4. Candidate Evaluation subgraph + scoring engine | **DONE** (apply, ScoringService, five agents, evaluation subgraph, evaluate API + evidence persist, bias swap). |
 | 5. Main application graph (routing, HITL, streaming) | not started |
 | 6. Rankings, comparison, recruiter frontend | not started |
 | 7. Interview subgraph + candidate portal | not started |
@@ -562,7 +562,7 @@ Each phase: **Purpose → What we implement → LangGraph concepts → Deliverab
 - **Implement:** four agents + Evaluation agent with structured outputs; subgraph with fan-out/fan-in; reducer-merged state; `ScoringService` with versioned weights/thresholds; evidence persisted to `evaluations` + `evaluation_evidence`; explainable breakdown.
 - **LangGraph concepts:** subgraphs, parallel execution, reducers, typed state.
 - **Deliverables:** `/applications/{id}/evaluate` produces score + "87 because…" breakdown; scoring unit tests; bias swap test.
-- **Done when:** the same input always gives the same score; LLM never outputs the final number; evidence is shown per dimension.
+- **Done when:** the same input always gives the same score; LLM never outputs the final number; evidence is shown per dimension. **Met.**
 
 ## Phase 5: Main application graph (routing, HITL, streaming)
 - **Purpose:** orchestrate the real recruitment lifecycle with human control.
