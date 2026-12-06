@@ -9,7 +9,9 @@ from app.db.models import JobStatus, User, UserRole
 from app.db.session import get_db
 from app.schemas.common import Page
 from app.schemas.jobs import JobCreate, JobUpdate, JobOut
+from app.schemas.compare import CompareOut, CompareRequest
 from app.schemas.rankings import RankingRow
+from app.services import compare as compare_service
 from app.services import jobs as job_service
 from app.services import rankings as ranking_service
 from app.schemas.job_analysis import AnalysisStatus, ConfirmRequest, JobRequirementsOut
@@ -113,3 +115,13 @@ def list_job_rankings(
         db, user, job_id, min_score=min_score, skill=skill, sort=sort, page=page, size=size
     )
     return Page(items=items, total=total, page=page, size=size)
+
+
+@router.post("/{job_id}/compare", response_model=CompareOut)
+def compare_job_applications(
+    job_id: uuid.UUID,
+    body: CompareRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(*STAFF)),
+):
+    return compare_service.compare_applications(db, user, job_id, body.application_ids)
