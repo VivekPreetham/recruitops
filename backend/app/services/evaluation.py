@@ -13,6 +13,7 @@ from app.db.models import (
     ApplicationStatus,
     Evaluation,
     EvaluationEvidence,
+    Interview,
     RecruiterDecision,
     RecruiterDecisionAction,
     RecruitmentEvent,
@@ -22,6 +23,7 @@ from app.db.models import (
     WorkflowRun,
     WorkflowRunStatus,
 )
+from app.db.models.interview import InterviewStatus
 from app.db.repositories import evaluations as eval_repo
 from app.db.repositories import profiles as profile_repo
 from app.orchestration.checkpointer import get_checkpointer
@@ -190,7 +192,7 @@ def _evaluate_application(db: Session, user: User, application) -> EvaluationOut
 
     graph, config = _graph(), _config(application.thread_id)
     if graph.get_state(config).next:
-        raise ConflictError("Evaluation already awaiting a recruiter decision")
+        raise ConflictError("Application workflow is already in progress")
 
     required = skill_service.skill_names_for_requirements(
         db, reqs.id, RequirementSkillLevel.required
@@ -302,9 +304,17 @@ def submit_decision(
 def _submit_decision(db: Session, user: User, application, body: DecisionIn) -> DecisionOut:
     graph, config = _graph(), _config(application.thread_id)
     snap = graph.get_state(config)
-    if not snap.next:
-        raise ConflictError("No recruiter decision is pending")
+    next_nodes = snap.next or ()
+    if "recruiter_decision" in next_nodes:
+        return _resume_recruiter(db, user, application, body, graph, config)
+    if "final_decision" in next_nodes:
+        return _resume_final(db, user, application, body, graph, config)
+    raise ConflictError("No recruiter decision is pending")
 
+
+def _resume_recruiter(db, user, application, body, graph, config) -> DecisionOut:
+    if body.action == "hire":
+        raise AppError("hire is only valid at final decision")
     try:
         _record_stream(
             db,
@@ -321,7 +331,6 @@ def _submit_decision(db: Session, user: User, application, body: DecisionIn) -> 
 
     done = graph.get_state(config)
     decision = done.values["recruiter_decision"]
-    final_status = done.values.get("final_status") or "advanced"
     now = datetime.now(UTC)
     db.add(
         RecruiterDecision(
@@ -343,23 +352,95 @@ def _submit_decision(db: Session, user: User, application, body: DecisionIn) -> 
         event_type="recruiter_decision",
         actor_type=ActorType.user,
         actor_id=user.id,
-        payload={"action": decision["action"], "final_status": final_status},
+        payload={"action": decision["action"]},
+    )
+    if decision["action"] == "reject":
+        application.status = ApplicationStatus.rejected
+        application.current_stage = "rejected"
+        application.pending_action = None
+        run = _latest_run(db, user.organization_id, application.id)
+        if run is not None:
+            run.status = WorkflowRunStatus.succeeded
+            run.finished_at = now
+            run.error = None
+        db.commit()
+        return DecisionOut(
+            application_id=application.id,
+            action=decision["action"],
+            final_status="rejected",
+            pending_action=None,
+            status=application.status,
+        )
+
+    from app.services.interviews import persist_after_advance
+
+    persist_after_advance(db, user, application, done.values)
+    run = _latest_run(db, user.organization_id, application.id)
+    if run is not None:
+        run.status = WorkflowRunStatus.paused
+        run.error = None
+    db.commit()
+    return DecisionOut(
+        application_id=application.id,
+        action=decision["action"],
+        final_status="interview_planning",
+        pending_action=application.pending_action,
+        status=application.status,
+    )
+
+
+def _resume_final(db, user, application, body, graph, config) -> DecisionOut:
+    if body.action not in ("hire", "reject"):
+        raise AppError("Final decision must be hire or reject")
+    try:
+        _record_stream(
+            db,
+            graph,
+            Command(resume={"action": body.action, "notes": body.notes}),
+            config,
+            user.organization_id,
+            application.id,
+            ActorType.user,
+            user.id,
+        )
+    except ValueError as exc:
+        raise AppError(str(exc)) from exc
+    done = graph.get_state(config)
+    final_status = done.values.get("final_status") or (
+        "hired" if body.action == "hire" else "rejected"
+    )
+    now = datetime.now(UTC)
+    _add_event(
+        db,
+        org_id=user.organization_id,
+        application_id=application.id,
+        event_type="final_decision",
+        actor_type=ActorType.user,
+        actor_id=user.id,
+        payload={"action": body.action, "final_status": final_status},
     )
     run = _latest_run(db, user.organization_id, application.id)
     if run is not None:
         run.status = WorkflowRunStatus.succeeded
         run.finished_at = now
         run.error = None
-    if final_status == "rejected":
+    if final_status == "hired":
+        application.status = ApplicationStatus.hired
+    else:
         application.status = ApplicationStatus.rejected
     application.current_stage = final_status
     application.pending_action = None
+    interview = db.scalar(
+        select(Interview).where(Interview.application_id == application.id)
+    )
+    if interview is not None:
+        interview.status = InterviewStatus.completed
     db.commit()
     return DecisionOut(
         application_id=application.id,
-        action=decision["action"],
+        action=body.action,
         final_status=final_status,
-        pending_action=application.pending_action,
+        pending_action=None,
         status=application.status,
     )
 

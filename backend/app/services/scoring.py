@@ -87,6 +87,36 @@ def score(
     }
 
 
+INTERVIEW_THRESHOLDS = {"advance": 70.0, "reject": 40.0}
+
+
+def score_interview(round_evals: dict, version: str = SCORING_VERSION) -> dict:
+    """Average round ratings into 0-100. LLM output is not a number."""
+    if not round_evals:
+        raise ValueError("No interview round evaluations")
+    values = []
+    rounds = {}
+    for key, row in round_evals.items():
+        overall = _rating_value(row["overall"])
+        values.append(overall)
+        rounds[str(key)] = round(100.0 * overall, 2)
+    final = round(100.0 * (sum(values) / len(values)), 2)
+    t = INTERVIEW_THRESHOLDS
+    if final >= t["advance"]:
+        outcome = "final_review"
+    elif final <= t["reject"]:
+        outcome = "reject_recommended"
+    else:
+        outcome = "final_review"
+    return {
+        "version": version,
+        "final_score": final,
+        "outcome": outcome,
+        "rounds": rounds,
+        "thresholds": t,
+    }
+
+
 def score_from_analyses(
     *,
     analyses: dict,

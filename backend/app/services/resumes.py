@@ -136,6 +136,14 @@ def to_out(db: Session, resume: Resume) -> ResumeOut:
     )
 
 
+def latest_resume(db: Session, user: User) -> Resume:
+    candidate = _candidate_for(db, user)
+    resume = resume_repo.latest_for_candidate(db, user.organization_id, candidate.id)
+    if resume is None:
+        raise NotFoundError("Resume not found")
+    return resume
+
+
 def get_resume(db: Session, user: User, resume_id: uuid.UUID) -> Resume:
     resume = resume_repo.get_by_id(db, user.organization_id, resume_id)
     if resume is None:

@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.scoring import WEIGHTS_V1, score, skill_match
+from app.services.scoring import WEIGHTS_V1, score, score_interview, skill_match
 
 
 def _ratings(**overrides):
@@ -102,3 +102,10 @@ def test_unknown_rating_is_rejected():
 
 def test_weights_sum_to_one():
     assert abs(sum(WEIGHTS_V1.values()) - 1.0) < 1e-9
+
+
+def test_interview_score_averages_round_ratings():
+    out = score_interview({"1": {"overall": "strong"}, "2": {"overall": "adequate"}})
+    assert out["final_score"] == 85.0
+    assert out["outcome"] == "final_review"
+    assert "final_score" not in {"1": {"overall": "strong"}}

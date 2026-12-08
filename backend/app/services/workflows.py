@@ -32,6 +32,13 @@ def collect_progress(db: Session, user: User, application_id: uuid.UUID) -> list
             chunks.append(_sse("evaluation", event.payload))
         elif event.event_type == "recruiter_decision":
             chunks.append(_sse("decision", event.payload))
+        elif event.event_type in (
+            "interview_plan_approved",
+            "interview_answers_submitted",
+            "interviewer_review",
+            "final_decision",
+        ):
+            chunks.append(_sse(event.event_type, event.payload))
     if application.pending_action:
         chunks.append(
             _sse(

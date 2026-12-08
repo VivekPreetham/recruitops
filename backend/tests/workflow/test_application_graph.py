@@ -11,7 +11,7 @@ from app.schemas.evaluation_outputs import (
     SkillItem,
     SkillsAnalysis,
 )
-from tests.helpers import FakeLLM
+from tests.helpers import FakeLLM, interview_llm_drafts
 
 DRAFTS = {
     ResumeAnalysis: ResumeAnalysis(
@@ -45,6 +45,7 @@ DRAFTS = {
         confidence="medium",
     ),
 }
+DRAFTS = {**DRAFTS, **interview_llm_drafts()}
 
 WEAK_DRAFTS = {
     **DRAFTS,
@@ -90,10 +91,11 @@ def test_high_match_pauses_for_recruiter():
     assert "final_score" not in snap.values["evaluation"]
 
     graph.invoke(Command(resume={"action": "advance", "notes": "ok"}), config)
-    done = graph.get_state(config)
-    assert done.next == ()
-    assert done.values["final_status"] == "advanced"
-    assert done.values["recruiter_decision"]["action"] == "advance"
+    paused = graph.get_state(config)
+    assert paused.next == ("approve_plan",)
+    assert paused.values["pending_action"] == "approve_plan"
+    assert paused.values["recruiter_decision"]["action"] == "advance"
+    assert "final_status" not in paused.values or paused.values.get("final_status") in (None, "")
 
 
 def test_missing_required_skill_is_needs_review_but_still_pauses():
@@ -172,8 +174,8 @@ def test_override_advance_with_reason_advances():
         config,
     )
     done = graph.get_state(config)
-    assert done.next == ()
-    assert done.values["final_status"] == "advanced"
+    assert done.next == ("approve_plan",)
+    assert done.values["pending_action"] == "approve_plan"
 
 
 def test_pause_survives_a_new_graph_on_the_same_checkpointer():

@@ -7,6 +7,42 @@ PASSWORD = "password123"
 API = "/api/v1"
 
 
+def interview_llm_drafts():
+    from app.schemas.interview_outputs import (
+        InterviewPlan,
+        PlanRound,
+        PlannedQuestion,
+        RoundAnswerEval,
+        RoundQuestions,
+    )
+
+    plan = InterviewPlan(
+        summary="Cover skills and a project gap.",
+        rounds=[
+            PlanRound(round_no=1, focus="core skills", question_count=1),
+            PlanRound(round_no=2, focus="recent project", question_count=1),
+        ],
+    )
+    questions = RoundQuestions(
+        round_no=1,
+        questions=[
+            PlannedQuestion(text="How have you used Python in production?", rationale="skill")
+        ],
+    )
+    eval_round = RoundAnswerEval(
+        round_no=1,
+        overall="strong",
+        depth="adequate",
+        relevance="strong",
+        evidence=[],
+    )
+    return {
+        InterviewPlan: plan,
+        RoundQuestions: questions,
+        RoundAnswerEval: eval_round,
+    }
+
+
 class FakeLLM:
     """Scripted stand-in for a chat model.
 

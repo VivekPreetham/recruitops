@@ -20,6 +20,7 @@ from tests.helpers import (
     FakeLLM,
     auth_headers,
     create_job,
+    interview_llm_drafts,
     org_slug,
     pdf_with_text,
     register_candidate,
@@ -58,6 +59,7 @@ DRAFTS = {
         confidence="medium",
     ),
 }
+DRAFTS = {**DRAFTS, **interview_llm_drafts()}
 
 REQS = {
     "required_skills": ["Python", "PostgreSQL"],

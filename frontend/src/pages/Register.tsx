@@ -53,6 +53,8 @@ export default function Register() {
         <button type="submit">Register</button>
         <p className="muted">
           Already have an account? <Link to="/login">Sign in</Link>
+          {" · "}
+          <Link to="/register/candidate">I am a candidate</Link>
         </p>
       </form>
     </div>

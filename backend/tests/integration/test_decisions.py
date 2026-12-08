@@ -30,11 +30,11 @@ def test_recruiter_can_advance_and_audit_is_written(client, monkeypatch):
     )
     assert r.status_code == 200, r.text
     assert r.json()["action"] == "advance"
-    assert r.json()["final_status"] == "advanced"
-    assert r.json()["pending_action"] is None
+    assert r.json()["final_status"] == "interview_planning"
+    assert r.json()["pending_action"] == "approve_plan"
     app = client.get(f"{API}/applications/{app_id}", headers=rh).json()
-    assert app["pending_action"] is None
-    assert app["current_stage"] == "advanced"
+    assert app["pending_action"] == "approve_plan"
+    assert app["current_stage"] == "interview_planning"
 
     with SessionLocal() as db:
         decision = db.scalar(select(RecruiterDecision).where(RecruiterDecision.application_id == app_id))
@@ -48,7 +48,7 @@ def test_recruiter_can_advance_and_audit_is_written(client, monkeypatch):
         assert "evaluation_completed" in events
         assert "recruiter_decision" in events
         run = db.scalar(select(WorkflowRun).where(WorkflowRun.application_id == app_id))
-        assert run.status == WorkflowRunStatus.succeeded
+        assert run.status == WorkflowRunStatus.paused
 
 
 def test_decision_works_after_rebuilding_the_compiled_graph(client, monkeypatch):
@@ -80,7 +80,7 @@ def test_decision_works_after_rebuilding_the_compiled_graph(client, monkeypatch)
         json={"action": "advance", "notes": "after rebuild"},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["final_status"] == "advanced"
+    assert r.json()["final_status"] == "interview_planning"
 
 
 def test_recruiter_can_reject(client, monkeypatch):
