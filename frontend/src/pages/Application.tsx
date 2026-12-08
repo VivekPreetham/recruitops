@@ -181,11 +181,18 @@ export default function ApplicationPage() {
               <p>
                 {decision
                   ? `Recorded ${decision.action} → ${decision.final_status}`
-                  : app?.current_stage === "advanced" || app?.status === "rejected"
+                  : app?.status === "hired" || app?.status === "rejected"
                     ? `Closed: ${app.current_stage} / ${app.status}`
-                    : "No pending recruiter action."}
+                    : app?.pending_action
+                      ? `Next: ${app.pending_action}`
+                      : "No pending recruiter action."}
               </p>
             )}
+            {app?.pending_action && app.pending_action !== "recruiter_decision" ? (
+              <p>
+                <Link to={`/applications/${app.id}/interview`}>Open interview</Link>
+              </p>
+            ) : null}
           </section>
         </div>
       )}

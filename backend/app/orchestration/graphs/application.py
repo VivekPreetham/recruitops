@@ -4,9 +4,11 @@ from langgraph.types import interrupt
 
 from app.orchestration.state import ApplicationState
 from app.orchestration.subgraphs.evaluation import build_evaluation_subgraph
+from app.orchestration.subgraphs.interview import attach_interview
 from app.services.scoring import score_from_analyses
 
 ALLOWED_ACTIONS = ("advance", "reject", "override_advance", "request_review")
+FINAL_ACTIONS = ("hire", "reject")
 
 
 def build_application_graph(checkpointer, llm: BaseChatModel | None = None):
@@ -49,11 +51,31 @@ def build_application_graph(checkpointer, llm: BaseChatModel | None = None):
             raise ValueError("override_advance requires override_reason")
         return {"recruiter_decision": decision}
 
+    def final_review_prep(state: ApplicationState) -> dict:
+        return {"route_label": "final_review", "pending_action": "final_decision"}
+
+    def interview_reject_prep(state: ApplicationState) -> dict:
+        return {"route_label": "reject_recommended", "pending_action": "final_decision"}
+
+    def final_decision_node(state: ApplicationState) -> dict:
+        decision = interrupt(
+            {
+                "type": "final_decision",
+                "interview_outcome": state.get("interview_outcome"),
+                "interview_score": (state.get("interview_score") or {}).get("final_score"),
+                "allowed_actions": list(FINAL_ACTIONS),
+            }
+        )
+        action = decision.get("action")
+        if action not in FINAL_ACTIONS:
+            raise ValueError(f"Invalid final action: {action}")
+        return {"final_decision": decision}
+
     def finalize_rejected(state: ApplicationState) -> dict:
         return {"final_status": "rejected", "pending_action": None}
 
-    def finalize_advanced(state: ApplicationState) -> dict:
-        return {"final_status": "advanced", "pending_action": None}
+    def finalize_hired(state: ApplicationState) -> dict:
+        return {"final_status": "hired", "pending_action": None}
 
     def route_by_outcome(state: ApplicationState) -> str:
         return state["outcome"]
@@ -64,6 +86,17 @@ def build_application_graph(checkpointer, llm: BaseChatModel | None = None):
             return "reject"
         return "advance"
 
+    def route_by_interview_score(state: ApplicationState) -> str:
+        if state.get("interview_outcome") == "reject_recommended":
+            return "low"
+        return "high"
+
+    def route_final(state: ApplicationState) -> str:
+        action = (state.get("final_decision") or {}).get("action")
+        if action == "hire":
+            return "hire"
+        return "reject"
+
     builder = StateGraph(ApplicationState)
     builder.add_node("candidate_evaluation", evaluation_subgraph)
     builder.add_node("apply_business_rules", apply_business_rules)
@@ -71,8 +104,12 @@ def build_application_graph(checkpointer, llm: BaseChatModel | None = None):
     builder.add_node("recruiter_review_prep", recruiter_review_prep)
     builder.add_node("reject_recommendation", reject_recommendation)
     builder.add_node("recruiter_decision", recruiter_decision_node)
+    attach_interview(builder, llm=llm)
+    builder.add_node("final_review_prep", final_review_prep)
+    builder.add_node("interview_reject_prep", interview_reject_prep)
+    builder.add_node("final_decision", final_decision_node)
     builder.add_node("finalize_rejected", finalize_rejected)
-    builder.add_node("finalize_advanced", finalize_advanced)
+    builder.add_node("finalize_hired", finalize_hired)
 
     builder.add_edge(START, "candidate_evaluation")
     builder.add_edge("candidate_evaluation", "apply_business_rules")
@@ -91,8 +128,20 @@ def build_application_graph(checkpointer, llm: BaseChatModel | None = None):
     builder.add_conditional_edges(
         "recruiter_decision",
         route_by_decision,
-        {"reject": "finalize_rejected", "advance": "finalize_advanced"},
+        {"reject": "finalize_rejected", "advance": "plan_interview"},
+    )
+    builder.add_conditional_edges(
+        "interviewer_review",
+        route_by_interview_score,
+        {"high": "final_review_prep", "low": "interview_reject_prep"},
+    )
+    builder.add_edge("final_review_prep", "final_decision")
+    builder.add_edge("interview_reject_prep", "final_decision")
+    builder.add_conditional_edges(
+        "final_decision",
+        route_final,
+        {"hire": "finalize_hired", "reject": "finalize_rejected"},
     )
     builder.add_edge("finalize_rejected", END)
-    builder.add_edge("finalize_advanced", END)
+    builder.add_edge("finalize_hired", END)
     return builder.compile(checkpointer=checkpointer)

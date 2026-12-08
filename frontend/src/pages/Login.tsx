@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { auth, setToken } from "../api";
+import { auth, homePath, setToken } from "../api";
 
 export default function Login() {
   const nav = useNavigate();
@@ -14,7 +14,8 @@ export default function Login() {
     try {
       const tok = await auth.login(email, password);
       setToken(tok.access_token);
-      nav("/jobs");
+      const me = await auth.me();
+      nav(homePath(me.role));
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "Login failed");
     }
@@ -23,7 +24,7 @@ export default function Login() {
   return (
     <div className="shell">
       <h1>RecruitOps</h1>
-      <p className="muted">Recruiter sign in</p>
+      <p className="muted">Sign in</p>
       <form className="card stack" onSubmit={onSubmit} style={{ maxWidth: 420 }}>
         <label>
           Email
@@ -43,6 +44,8 @@ export default function Login() {
         <button type="submit">Sign in</button>
         <p className="muted">
           New org? <Link to="/register">Register as recruiter</Link>
+          {" · "}
+          <Link to="/register/candidate">Candidate</Link>
         </p>
       </form>
     </div>

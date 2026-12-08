@@ -42,4 +42,12 @@ class ApplicationState(TypedDict, total=False):
     pending_action: str
     route_label: str
     recruiter_decision: dict
+    plan: dict
+    questions: Annotated[dict, merge_dicts]
+    answers: dict
+    round_evals: Annotated[dict, merge_dicts]
+    interview_score: dict
+    interview_outcome: str
+    interviewer_decision: dict
+    final_decision: dict
     final_status: str

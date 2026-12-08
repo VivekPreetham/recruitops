@@ -88,10 +88,10 @@ Planned additions: `frontend/` (Vite, created in the frontend phase), Dockerfile
 | 4. Candidate Evaluation subgraph + scoring engine | **DONE** (apply, ScoringService, five agents, evaluation subgraph, evaluate API + evidence persist, bias swap). |
 | 5. Main application graph (routing, HITL, streaming) | **DONE** (main graph + recruiter interrupt, /decision, audit, SSE, Idempotency-Key, restart/resume). |
 | 6. Rankings, comparison, recruiter frontend | **DONE** (rankings + compare APIs, recruiter Vite UI through evaluate/decision + SSE checklist). |
-| 7. Interview subgraph + candidate portal | not started |
+| 7. Interview subgraph + candidate portal | **DONE** (interview subgraph + Send, plan/answers/review APIs, candidate portal, recruiter interview UI). |
 | 8. Recruiter AI assistant (tools) | not started |
 | 9. Time travel, observability, admin tools | not started |
-| 10. Evaluation harness, hardening, docs, deployment | not started |
+| 10. Evaluation harness, hardening, docs, deployment | **PARTIAL** — Docker stack + CI done; eval harness not started (by request) |
 
 *(Update this table as phases complete.)*
 
@@ -582,7 +582,7 @@ Each phase: **Purpose → What we implement → LangGraph concepts → Deliverab
 - **Implement:** interview planner (rounds + personalized questions from gaps/projects); plan approval interrupt; parallel question generation (`Send`); candidate portal pages (profile, resume, applications, status, interview answers); await-answers interrupt; per-round parallel evaluation; deterministic aggregation; interviewer override; routing by interview score → final review / reject recommendation; final decision interrupt.
 - **LangGraph concepts:** nested subgraph, `Send` (map-reduce), multiple interrupts in one thread.
 - **Deliverables:** complete interview flow, candidate and recruiter sides.
-- **Done when:** application can travel from "advance" to final outcome with all human checkpoints.
+- **Done when:** application can travel from "advance" to final outcome with all human checkpoints. **Met.**
 
 ## Phase 8: Recruiter AI assistant
 - **Purpose:** tool calling and agent loops: grounded answers, never hallucinated DB facts.
@@ -601,6 +601,7 @@ Each phase: **Purpose → What we implement → LangGraph concepts → Deliverab
 - **Purpose:** prove quality and make it portfolio-ready.
 - **Implement:** eval datasets and runners (resume extraction F1, skill matching P/R, ranking Kendall tau, tool selection accuracy, interview question quality, routing); prompt-injection and PII-leak tests; security review (uploads, authz); Dockerfiles for api/worker/frontend; full docker-compose; CI (ruff + pytest); README with architecture diagrams, ADRs, screenshots, demo video script; checkpoint retention note.
 - **Done when:** `docker compose up` runs the whole stack; eval report generated; README explains design decisions (LLM vs code separation, HITL, checkpointing, multi-tenancy).
+- **This pass:** Dockerfiles (`api`/`worker`/`frontend`), compose services, GitHub Actions (ruff + pytest + frontend build). Eval datasets/runners deferred.
 
 ---
 

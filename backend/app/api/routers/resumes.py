@@ -48,6 +48,15 @@ async def upload_resume(
     return resume_service.to_out(db, resume)
 
 
+@router.get("/me", response_model=ResumeOut)
+def my_resume(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role(UserRole.candidate)),
+):
+    resume = resume_service.latest_resume(db, user)
+    return resume_service.to_out(db, resume)
+
+
 @router.get("/{resume_id}", response_model=ResumeOut)
 def get_resume(
     resume_id: uuid.UUID,

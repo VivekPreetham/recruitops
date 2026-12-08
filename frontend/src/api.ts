@@ -118,8 +118,18 @@ export const auth = {
     full_name: string;
     organization_name: string;
   }) => api<User>("/auth/register/recruiter", { method: "POST", json: body }),
+  registerCandidate: (body: {
+    email: string;
+    password: string;
+    full_name: string;
+    org_slug: string;
+  }) => api<User>("/auth/register/candidate", { method: "POST", json: body }),
   me: () => api<User>("/auth/me"),
 };
+
+export function homePath(role?: string) {
+  return role === "candidate" ? "/portal" : "/jobs";
+}
 
 export const jobs = {
   list: () => api<{ items: Job[]; total: number }>("/jobs"),
@@ -161,6 +171,78 @@ export const applications = {
       json: body,
       headers: { "Idempotency-Key": crypto.randomUUID() },
     }),
+  mine: () => api<{ items: Application[]; total: number }>("/me/applications"),
+  apply: (jobId: string) =>
+    api<Application>(`/jobs/${jobId}/apply`, { method: "POST" }),
+};
+
+export type InterviewQuestion = {
+  id: string;
+  round_no: number;
+  text: string;
+  rationale: string | null;
+  answer_text: string | null;
+};
+
+export type InterviewOut = {
+  id: string;
+  application_id: string;
+  status: string;
+  plan: { summary?: string; rounds?: { round_no: number; focus: string }[] };
+  questions: InterviewQuestion[];
+  ai_evaluation: Record<string, unknown> | null;
+  final_score: number | null;
+  interviewer_override: Record<string, unknown> | null;
+  pending_action: string | null;
+};
+
+export const interviews = {
+  get: (applicationId: string) => api<InterviewOut>(`/applications/${applicationId}/interview`),
+  approvePlan: (applicationId: string) =>
+    api<InterviewOut>(`/applications/${applicationId}/interview/plan/approve`, {
+      method: "POST",
+      json: {},
+    }),
+  submitAnswers: (applicationId: string, answers: { question_id: string; answer_text: string }[]) =>
+    api<InterviewOut>(`/applications/${applicationId}/interview/answers`, {
+      method: "POST",
+      json: { answers },
+    }),
+  reviewerDecision: (applicationId: string, body: { action: string; notes?: string; override_reason?: string }) =>
+    api<InterviewOut>(`/applications/${applicationId}/interview/feedback/decision`, {
+      method: "POST",
+      json: body,
+    }),
+};
+
+export type ResumeOut = {
+  id: string;
+  status: string;
+  error: string | null;
+  profile: { skills: string[]; parsed: Record<string, unknown> } | null;
+};
+
+export async function uploadResume(file: File): Promise<ResumeOut> {
+  const t = token();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API}/resumes`, {
+    method: "POST",
+    headers: t ? { Authorization: `Bearer ${t}` } : {},
+    credentials: "include",
+    body,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const raw = (data as { detail?: unknown }).detail;
+    throw new Error(typeof raw === "string" ? raw : res.statusText);
+  }
+  return data as ResumeOut;
+}
+
+export const resumes = {
+  me: () => api<ResumeOut>("/resumes/me"),
+  upload: uploadResume,
 };
 
 export async function readWorkflowStream(applicationId: string): Promise<SseEvent[]> {

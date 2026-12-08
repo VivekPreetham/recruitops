@@ -2,6 +2,13 @@ from app.db.models.application import Application, ApplicationStatus
 from app.db.models.candidate import Candidate
 from app.db.models.evaluation import Evaluation, EvaluationEvidence
 from app.db.models.idempotency import IdempotencyKey
+from app.db.models.interview import (
+    Interview,
+    InterviewAnswer,
+    InterviewFeedback,
+    InterviewQuestion,
+    InterviewStatus,
+)
 from app.db.models.job_requirement_skills import JobRequirementSkill, RequirementSkillLevel
 from app.db.models.job_requirements import JobRequirementsRecord
 from app.db.models.jobs import Job, JobStatus
@@ -29,6 +36,11 @@ __all__ = [
     "Evaluation",
     "EvaluationEvidence",
     "IdempotencyKey",
+    "Interview",
+    "InterviewAnswer",
+    "InterviewFeedback",
+    "InterviewQuestion",
+    "InterviewStatus",
     "Job",
     "JobRequirementSkill",
     "JobRequirementsRecord",

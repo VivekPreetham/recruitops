@@ -36,7 +36,7 @@ class EvaluationOut(BaseModel):
 
 
 class DecisionIn(BaseModel):
-    action: Literal["advance", "reject", "override_advance"]
+    action: Literal["advance", "reject", "override_advance", "hire"]
     notes: str | None = None
     override_reason: str | None = None
 
